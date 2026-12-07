@@ -1,123 +1,136 @@
 # RC 搞机工具箱
 
-**为 DJI RC 遥控器做的一站式桌面工具**　分区备份 · 刷机救砖 · 原厂恢复 · 调参 · 投屏 · 手柄
+面向 DJI RC / RC 2 带屏遥控器的 Windows 桌面客户端。以 ADB 与 fastboot 为底层通道，提供分区级
+备份与恢复、系统功能还原、飞控参数读写、画面投屏与输入映射等功能。
 
-[![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11-0078D4?logo=windows)](https://github.com/456erddgr/rc-gaoji-toolbox/releases/latest)
-[![Device](https://img.shields.io/badge/device-DJI%20RC%20%2F%20RC%202-000000?logo=dji)](https://github.com/456erddgr/rc-gaoji-toolbox)
-[![Version](https://img.shields.io/badge/version-6.28-2ea44f)](CHANGELOG.md)
-[![License](https://img.shields.io/badge/license-see%20LICENSE-lightgrey)](LICENSE)
+设备本身运行 Android 11，系统能力经过厂商裁剪，官方不提供维护工具。本项目将其视为通用
+Android 设备进行管理，所有操作在本机执行，不依赖远程服务。
 
-DJI RC / RC 2 是一台运行 Android 11 的遥控器。它被裁掉了很多系统能力，也没有官方的桌面工具。
-这个项目把它当成一台普通的 Android 设备来管理：可视化备份每一个分区、按需刷回、恢复被删掉的
-系统设置与谷歌套件、读飞控参数、把电脑画面推进飞行眼镜、把手柄映射到模拟器。
+---
 
-所有操作都在本地完成，不经过服务器，不上传设备数据。
+## 目录
 
-![总览](docs/screens/overview.jpg)
+- [功能](#功能)
+- [兼容性](#兼容性)
+- [安装](#安装)
+- [使用](#使用)
+- [架构](#架构)
+- [构建](#构建)
+- [常见问题](#常见问题)
+- [贡献](#贡献)
+- [许可证](#许可证)
+- [免责声明](#免责声明)
+
+---
 
 ## 功能
 
-| 模块 | 能做什么 |
+| 模块 | 说明 |
 | --- | --- |
-| **总览** | 一屏看设备型号、内存、CPU/GPU 频率、电池、调度策略与实时日志 |
-| **性能 / 内存** | 调度策略切换、频率上下限、swap / zram、进程内存排行 |
-| **风扇 / 温度** | 转速与温度曲线、手动占空比 |
-| **Root / 模块** | KernelSU / APatch / Magisk 状态识别，模块启停与日志 |
-| **应用管理** | 列表、停用、拉取 APK、安装（自动绕过 ABI 覆盖限制） |
-| **分区备份** | 逐分区导出到电脑，支持仅备份有变化的分区 |
-| **刷机 / 恢复** | 分区直刷、slot A/B 切换、fastboot 流程 |
-| **原厂恢复** | 完整设置 / 谷歌套件 / 导航条 三件套一键还原 |
-| **调参 · 固件** | 飞控与图传参数读写、固件仓库与版本比对 |
-| **投屏 / 截图** | scrcpy 投屏、单帧截图、录制 |
-| **眼镜投屏** | G2 / Integra 走 USB 直推；G3 走 USB 网口实时画面 |
-| **虚拟手柄** | 遥控器 → 虚拟手柄，供模拟器直接识别 |
+| 设备总览 | 型号、系统版本、内存占用、CPU/GPU 频率、电池状态、调度策略、运行日志 |
+| 性能控制 | 调度策略切换、频率上下限设定、swap / zram 配置、进程内存排序 |
+| 温度与风扇 | 分区温度读取、风扇转速读取与手动占空比设定 |
+| Root 与模块 | KernelSU、APatch、Magisk 状态识别，模块启停、模块日志查看 |
+| 应用管理 | 应用列表、启用/停用、APK 导出、APK 安装（自动处理 ABI 覆盖限制） |
+| 分区备份 | 按分区导出镜像至本机，支持增量判定与校验 |
+| 刷机与恢复 | 分区写入、A/B 槽位切换、fastboot 流程编排 |
+| 原厂恢复 | 系统设置、谷歌套件、导航栏三项能力的检测与还原 |
+| 参数与固件 | 飞控与图传参数读写、固件版本比对与仓库浏览 |
+| 投屏与截图 | scrcpy 投屏、单帧截图、屏幕录制 |
+| 眼镜投屏 | Goggles 2 / Integra 经 USB 推流；Goggles 3 经 USB 网络接收实时画面 |
+| 虚拟手柄 | 遥控器输入映射为虚拟手柄设备，供模拟器直接识别 |
 
-## 界面
+## 兼容性
 
-| 原厂恢复 | 调参 |
-| --- | --- |
-| ![原厂恢复](docs/screens/restore.jpg) | ![调参](docs/screens/tune.jpg) |
+| 机型 | 型号 | 状态 |
+| --- | --- | --- |
+| DJI RC | RM330 | 已验证 |
+| DJI RC 2 | rc331 | 已验证 |
 
-| 眼镜投屏 | 分区备份 |
-| --- | --- |
-| ![眼镜投屏](docs/screens/goggles.jpg) | ![分区备份](docs/screens/backup.jpg) |
+其它运行 Android 的 DJI 带屏遥控器可尝试连接；功能可用性取决于设备权限，缺失项会在界面中标注。
 
-其余页面见 [`docs/screens/`](docs/screens)。
+运行环境：Windows 10 1809 及以上，需安装 ADB 驱动。
 
-## 下载与运行
+## 安装
 
-1. 到 [Releases](https://github.com/456erddgr/rc-gaoji-toolbox/releases/latest) 下载最新安装包。
-2. 安装后直接打开；也可以从源码运行：
+从 [Releases](https://github.com/456erddgr/rc-gaoji-toolbox/releases/latest) 获取安装包，安装后直接运行。
+
+从源码运行：
 
 ```bash
-pip install -r requirements.txt   # 如无此文件，仅需标准库 + PySide6
+git clone https://github.com/456erddgr/rc-gaoji-toolbox.git
+cd rc-gaoji-toolbox
+pip install -r requirements.txt
 python run_app.py
 ```
 
-3. 遥控器用 USB 连电脑，打开「USB 调试」，在「总览」点「扫描设备」。
+程序启动后在本地回环地址监听，界面由内置浏览器控件加载；数据目录位于程序目录下，包含日志、
+截图与备份索引，不写入系统目录。
 
-首次运行会在本地生成数据目录，之后的截图、备份、日志都放在里面。
+## 使用
 
-## 机型支持
+1. 使用 USB 数据线连接遥控器与电脑。
+2. 在遥控器上开启「开发者选项 → USB 调试」，并在授权弹窗中允许本机。
+3. 在「总览」页点击「扫描设备」，状态栏显示型号与电量即连接成功。
 
-| 机型 | 状态 |
-| --- | --- |
-| DJI RC（RM330） | 已验证 |
-| DJI RC 2（rc331） | 已验证 |
+分区备份、刷写等操作涉及设备存储，建议在首次使用前完成一次完整备份。备份为流式传输，
+不占用遥控器内部空间。
 
-其它基于 Android 的 DJI 带屏遥控器可以尝试，功能按实际权限降级。
+## 架构
+
+```
+ui/            单页前端（原生 JavaScript / CSS），由本地 HTTP 服务提供
+server.py      本地 HTTP 服务与静态资源路由
+main_api.py    前后端接口层，方法名即接口名
+app/           设备侧逻辑
+  engine.py    ADB / fastboot 封装、路径与输出管理
+  features.py  性能、模块、应用、分区、温控等实现
+  restore.py   原厂设置、谷歌套件、导航栏还原
+  goggles*.py  眼镜投屏（推流管线与 G3 接收端）
+  vendor/      内嵌第三方组件，保留各自许可证
+installer/     Windows 安装器
+tools/         维护脚本（截图、构建）
+```
+
+前端与后端通过本地 HTTP 的 `/api/<method>` 通信，请求体为 JSON，返回体为 JSON。
+设备侧不常驻服务，全部操作由主机发起。
+
+## 构建
+
+```bash
+pip install pyinstaller
+pyinstaller build.spec
+```
+
+产物位于 `dist/`。安装器位于 `installer/`，使用 Inno Setup 编译。
 
 ## 常见问题
 
-**连接后识别不到设备？**
-确认已装 DJI 的 USB 驱动，且遥控器弹窗里点了「允许 USB 调试」。Windows 下可用
-`adb devices` 自查；若显示 `unauthorized`，在遥控器上重新确认授权。
+**设备显示为 unauthorized**
+在遥控器上重新确认 USB 调试授权；若仍失败，撤销授权后重新连接。
 
-**备份要多久？**
-取决于分区大小与 UFS 速度。备份是流式的，不会先落盘到遥控器内部，因此不会因为空间不足失败。
+**备份耗时较长**
+备份为逐分区流式读取，耗时与分区大小和闪存速度相关。可在备份选项中排除 userdata 等大分区。
 
-**刷机失败怎么办？**
-优先用「刷机 / 恢复」里的 slot 切换回到另一个槽位；仍无法启动时，用之前的分区备份逐个刷回。
-**请务必在动手前先做一次完整备份。**
+**刷写后无法启动**
+优先通过「刷机与恢复」切换到另一 A/B 槽位；仍无法启动时，按备份逐个分区回写。
 
-**投屏只有一两帧？**
-这不是工具的问题，是编码与 USB 带宽的取舍。把分辨率降到 1280×720、帧率 30、码率 6 Mbps，
-通常可以稳定在可用范围。
+**投屏帧率偏低**
+受编码能力与 USB 带宽限制。将分辨率降至 1280×720、帧率 30、码率 6 Mbps 可获得较稳定的表现。
 
-**眼镜投屏支持哪些型号？**
-Goggles 2 / Integra 通过 USB 直推；Goggles 3 通过 USB 网口取实时画面。两条路径都不修改眼镜固件。
+**眼镜投屏支持范围**
+Goggles 2 与 Integra 通过 USB 推流；Goggles 3 通过 USB 网络接收实时画面。两种方式均不修改眼镜固件。
 
-## 技术说明
+## 贡献
 
-- 后端：Python 标准库 + `adb` / `fastboot` 子进程；设备侧只用官方提供的接口。
-- 前端：单页应用（原生 JS + CSS），由本地 HTTP 服务提供，运行在本程序的窗口内。
-- 数据：全部在本地目录，不上传。
-- 眼镜投屏：G2 / Integra 使用内嵌的开源推流管线；G3 使用自实现的 USB 网口收流（握手、分片重组、ACK）。
+提交前请先创建 Issue 说明改动范围。涉及分区写入与刷机流程的改动需附复现步骤与验证结果。
+代码风格保持现状即可，不引入新的运行时依赖。
 
-## 目录结构
+## 许可证
 
-```
-app/            设备引擎、功能实现、原厂恢复、眼镜投屏
-  vendor/       内嵌的第三方组件（各自保留原许可）
-ui/             前端页面与资源
-docs/screens/   界面截图
-installer/      安装器
-tools/          维护脚本（截图、构建）
-main_api.py     前后端接口层
-server.py       本地 HTTP 服务
-run_app.py      启动入口
-```
-
-## 参与
-
-- 问题与建议走 [Issues](https://github.com/456erddgr/rc-gaoji-toolbox/issues)。
-- 提交代码前请先开 Issue 说明改动范围；涉及刷机流程的改动需要附复现步骤。
-
-## 许可
-
-见 [LICENSE](LICENSE)。内嵌的第三方组件（如眼镜推流管线）保留其原始许可，详见 `app/vendor/`。
+见 [LICENSE](LICENSE)。`app/vendor/` 下的第三方组件遵循其原始许可证。
 
 ## 免责声明
 
-本工具会读写设备分区与系统设置，操作不当可能导致设备无法启动。**使用前请完整备份**，
-并在理解每一步作用的前提下操作。作者不对任何数据丢失或设备损坏承担责任。
+本工具会读写设备分区与系统配置，操作不当可能导致设备无法启动或数据丢失。使用前请完成完整
+备份，并确认理解每一步操作的作用。作者不对由此产生的任何后果承担责任。
