@@ -22,7 +22,7 @@ import tkinter as tk
 from tkinter import filedialog
 
 APP_NAME = "RC 搞机工具箱"
-APP_VER = "6.27"
+APP_VER = "6.28"
 AUTHOR = "软糖布丁"
 EXE_NAME = "RCGaojiToolbox.exe"          # 安装后的 ASCII 文件名
 UNINST_NAME = "卸载 RC 搞机工具箱.bat"

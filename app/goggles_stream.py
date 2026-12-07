@@ -274,3 +274,127 @@ def g3_push(payload_file: str = "") -> dict:
     r2 = E.adb_shell("-s %s pm install -r /data/local/tmp/goggles_rx.apk" % serial)
     out.append((r2.stdout or "") + (r2.stderr or ""))
     return {"ok": True, "msg": "已推送接收端", "detail": "\n".join(out)[-800:], "file": f}
+
+
+# ---------------- G3（USB 网卡 + UDP 实时画面，自实现） ----------------
+_G3 = {"proc": None, "stop": None, "th": None, "frames": 0, "bytes": 0,
+       "err": "", "adapter": "", "started": 0.0, "running": False}
+
+
+def g3_ffplay():
+    """不再依赖 ffplay：用 ffmpeg 解码成 MJPEG，页面直接贴帧。"""
+    return _ffmpeg()
+
+
+def g3_status():
+    from vendor.g3live import find_goggles_adapter as _find   # 延迟导入
+    ad = _G3.get("adapter") or ""
+    return {"ok": True, "running": bool(_G3["running"]), "adapter": ad,
+            "ffplay_ok": bool(g3_ffplay()), "frames": _G3["frames"],
+            "mb": round(_G3["bytes"] / 1048576.0, 1), "err": _G3["err"],
+            "uptime": int(time.time() - _G3["started"]) if _G3["started"] else 0}
+
+
+def g3_start():
+    from vendor.g3live import Protocol, find_goggles_adapter, ensure_ip, LOCAL_IP, PEER_PORT, LOCAL_PORT, GOGGLES_IP
+    if _G3["running"]:
+        return {"ok": True, "msg": "已经在接收了"}
+    ffplay = g3_ffplay()
+    if not ffplay:
+        return {"ok": False, "msg": "缺 ffplay.exe（放一个到内置目录，跟 ffmpeg 一起）"}
+    ad = find_goggles_adapter()
+    okip, info = ensure_ip(ad)
+    if not okip:
+        return {"ok": False, "msg": info}
+    _G3.update({"adapter": ad, "err": "", "frames": 0, "bytes": 0,
+                "started": time.time(), "running": True, "stop": threading.Event()})
+
+    def run():
+        import socket as _s
+        proto = Protocol()
+        try:
+            play = subprocess.Popen([ffplay, "-hide_banner", "-loglevel", "error",
+                                     "-fflags", "nobuffer", "-flags", "low_delay",
+                                     "-framerate", "90", "-f", "h264", "-i", "pipe:0",
+                                     "-vf", "scale=1280:-2", "-r", "20",
+                                     "-f", "mjpeg", "-q:v", "6", "pipe:1"],
+                                    stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                    stderr=subprocess.DEVNULL, creationflags=0x08000000)
+        except Exception as e:
+            _G3["err"] = "起播放器失败: %s" % str(e)[:60]; _G3["running"] = False; return
+        _G3["proc"] = play
+        so = _s.socket(_s.AF_INET, _s.SOCK_DGRAM)
+        so.setsockopt(_s.SOL_SOCKET, _s.SO_RCVBUF, 4 * 1024 * 1024)
+        so.bind((LOCAL_IP, LOCAL_PORT))
+        so.connect((GOGGLES_IP, PEER_PORT))
+        so.settimeout(0.5)
+        last_hs = 0.0
+        try:
+            while not _G3["stop"].is_set():
+                now = time.time()
+                if now - last_hs >= 1.0:
+                    so.send(proto.handshake()); last_hs = now
+                try:
+                    msg = so.recv(65535)
+                except _s.timeout:
+                    continue
+                frame, ack, _ = proto.accept(msg)
+                if ack:
+                    so.send(ack)
+                if frame:
+                    _G3["frames"] += 1; _G3["bytes"] += len(frame)
+                    try:
+                        play.stdin.write(frame); play.stdin.flush()
+                    except Exception:
+                        break
+                _pump_jpeg(play)
+        except Exception as e:
+            _G3["err"] = str(e)[:80]
+        finally:
+            try: so.close()
+            except Exception: pass
+            try: play.stdin.close()
+            except Exception: pass
+            try: play.terminate()
+            except Exception: pass
+            _G3["running"] = False
+
+    _G3["th"] = threading.Thread(target=run, daemon=True); _G3["th"].start()
+    return {"ok": True, "msg": "开始接收 G3 画面（%s）" % ad}
+
+
+def g3_stop():
+    if _G3.get("stop"): _G3["stop"].set()
+    p = _G3.get("proc")
+    if p:
+        try: p.terminate()
+        except Exception: pass
+    _G3["running"] = False
+    return {"ok": True, "msg": "已停止"}
+
+
+_JPEG = {"data": b"", "buf": b""}
+
+
+def _pump_jpeg(proc):
+    """从 ffmpeg 的 mjpeg 输出里切出一帧（SOI..EOI）。"""
+    try:
+        chunk = proc.stdout.read1(65536) if hasattr(proc.stdout, "read1") else proc.stdout.read(65536)
+    except Exception:
+        return
+    if not chunk:
+        return
+    buf = _JPEG["buf"] + chunk
+    a = buf.rfind(b"\xff\xd8")
+    b = buf.rfind(b"\xff\xd9")
+    if a != -1 and b > a:
+        _JPEG["data"] = buf[a:b + 2]
+        buf = buf[b + 2:]
+    _JPEG["buf"] = buf[-200000:]
+
+
+def g3_frame():
+    import base64
+    if not _JPEG["data"]:
+        return {"ok": True, "jpeg": ""}
+    return {"ok": True, "jpeg": base64.b64encode(_JPEG["data"]).decode(), "frames": _G3["frames"]}

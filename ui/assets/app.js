@@ -1392,9 +1392,10 @@ async function refreshGoggles() {
     box.innerHTML = '<div class="empty">读取失败：' + esc((r && r.msg) || '没有响应') + '</div>';
     return;
   }
-  box.innerHTML = ggDeviceCard(r.goggles) + ggStreamCard() + ggToolsCard(r.tools) +
+  box.innerHTML = ggDeviceCard(r.goggles) + ggStreamCard() + '<div id="ggG3Box">' + ggG3Card() + '</div>' + ggToolsCard(r.tools) +
                   ggAnalogCard() + ggHowCard() + ggWarnCard();
   ggRefreshStream();
+  ggG3Refresh();
 }
 
 function ggDeviceCard(g) {
@@ -1449,6 +1450,55 @@ function ggStreamCard() {
     '</div>' +
     '<div class="tip" style="margin-top:8px">G2 / Integra 走这条；G3 的原厂固件不收这条通道，见下面「G3 改模拟」。</div>';
   return card('投屏到眼镜（G2 / Integra）', inner, '自家管线');
+}
+
+function ggG3Card() {
+  const st = window.__g3 || {};
+  let rows = kv('接收状态', st.running ? '<span class="pill ok">接收中</span>' : '<span class="pill">未开始</span>');
+  rows += kv('USB 网卡', st.adapter ? esc(st.adapter) : '没找到（先关眼镜再插线开机）');
+  rows += kv('ffplay', st.ffplay_ok ? '<span class="pill ok">已就绪</span>' : '<span class="pill">缺 ffplay.exe</span>');
+  if (st.frames) rows += kv('已收帧', st.frames + ' 帧 · ' + st.mb + ' MB');
+  if (st.err) rows += kv('错误', '<span class="pill warn">' + esc(st.err) + '</span>');
+  const inner = '<div id="ggG3Pic" style="margin:10px 0;text-align:center">' +
+      (st.running ? '<img id="ggG3Img" style="max-width:100%;border-radius:10px" />' : '<div class="tip">点下面「开始接收画面」，眼镜里出现画面后会贴到这里。</div>') +
+    '</div>' + rows +
+    '<div class="btn-row">' +
+      '<button class="btn" onclick="ggG3Start()">开始接收画面</button>' +
+      '<button class="btn ghost" onclick="ggG3Stop()">停止</button>' +
+      '<button class="btn ghost" onclick="ggG3Refresh()">刷新状态</button>' +
+    '</div>' +
+    tip('这条路是眼镜自己的 USB 网卡：电脑设成 192.168.60.1，眼镜 192.168.60.2 往 9003 端口回 H.264。原来是 C# 写的，这里用 Python 重写了一遍，不装别人的程序。');
+  return card('投屏到眼镜（G3 · 实时画面）', inner, 'Goggles 3 的 USB 网口');
+}
+
+async function ggG3Refresh() {
+  const r = await call('goggles_g3_live_status');
+  if (!r || !r.ok) { log('G3 状态读取失败', 'warn'); return; }
+  window.__g3 = r;
+  const box = document.getElementById('ggG3Box');
+  if (box) box.innerHTML = ggG3Card();
+}
+
+let G3_TIMER = null;
+function ggG3Tick() {
+  const img = document.getElementById('ggG3Img');
+  if (!img) { clearInterval(G3_TIMER); G3_TIMER = null; return; }
+  call('goggles_g3_frame').then(r => {
+    if (r && r.ok && r.jpeg) img.src = 'data:image/jpeg;base64,' + r.jpeg;
+  }).catch(() => {});
+}
+
+async function ggG3Start() {
+  const r = await call('goggles_g3_live_start');
+  toast(r && r.ok ? (r.msg || '已开始') : ((r && r.msg) || '启动失败'), r && r.ok ? 'ok' : 'warn');
+  setTimeout(() => { ggG3Refresh(); if (r && r.ok && !G3_TIMER) G3_TIMER = setInterval(ggG3Tick, 120); }, 800);
+}
+
+async function ggG3Stop() {
+  const r = await call('goggles_g3_live_stop');
+  if (G3_TIMER) { clearInterval(G3_TIMER); G3_TIMER = null; }
+  toast(r && r.ok ? '已停止' : '停止失败', r && r.ok ? 'ok' : 'warn');
+  setTimeout(ggG3Refresh, 500);
 }
 
 async function ggRefreshStream() {
@@ -1614,7 +1664,7 @@ async function ggDir(key) {
 /* ================= 页面：关于 ================= */
 async function renderAbout(wrap) {
   const info = await call('hello');
-  const ver = (info && info.ver) || '6.27';
+  const ver = (info && info.ver) || '6.28';
   const author = (info && info.author) || '软糖布丁';
   wrap.innerHTML = pageHead('关于', '版本信息、作者与免责声明') +
     card('软件信息',
@@ -1717,7 +1767,7 @@ async function showDisclaimer() {
       '<div class="modal">' +
         '<div class="modal-head">' +
           '<h2>使用前必读 · 免责声明</h2>' +
-          '<p>RC 搞机工具箱 v6.27 &nbsp;·&nbsp; 作者：软糖布丁</p>' +
+          '<p>RC 搞机工具箱 v6.28 &nbsp;·&nbsp; 作者：软糖布丁</p>' +
         '</div>' +
         '<div class="modal-body">' + esc(DISCLAIMER) + '</div>' +
         '<div class="modal-foot">' +
@@ -1900,7 +1950,7 @@ async function boot() {
     const ok = await showDisclaimer();
     if (!ok) return;
   }
-  log('欢迎使用 RC 搞机工具箱 v6.27', 'hdr');
+  log('欢迎使用 RC 搞机工具箱 v6.28', 'hdr');
   log('作者：软糖布丁', 'dim');
 }
 

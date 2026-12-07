@@ -55,7 +55,7 @@ class Api:
 
     # ---- 基础 ----
     def hello(self):
-        return _j({"name": "RC 搞机工具箱", "ver": "6.27", "author": "软糖布丁"})
+        return _j({"name": "RC 搞机工具箱", "ver": "6.28", "author": "软糖布丁"})
 
     def has_agreed(self):
         return _j({"agreed": os.path.isfile(AGREE_FILE)})
@@ -1862,6 +1862,18 @@ esac
 
     def goggles_stream_stop(self):
         return GS.stop()
+
+    def goggles_g3_live_status(self):
+        return GS.g3_status()
+
+    def goggles_g3_live_start(self):
+        return GS.g3_start()
+
+    def goggles_g3_live_stop(self):
+        return GS.g3_stop()
+
+    def goggles_g3_frame(self):
+        return GS.g3_frame()
 
     def goggles_g3_push(self, payload_file=""):
         return GS.g3_push(payload_file)
