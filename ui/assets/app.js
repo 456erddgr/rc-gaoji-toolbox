@@ -39,6 +39,15 @@ function toast(msg, kind = '') {
 }
 
 /* ---------- 工具 ---------- */
+function kv(k, v, sub) {
+  const s = sub
+    ? '<span class="kv-sub">' + (v == null ? '' : v) + '</span>'
+    : '';
+  return '<div class="kv-row">' +
+    '<span class="kv-k">' + k + '</span>' +
+    '<span class="kv-v">' + (v == null ? '' : v) + s + '</span>' +
+    '</div>';
+}
 function kbHuman(kb) {
   kb = Number(kb) || 0;
   if (kb < 1024) return kb + ' KB';
@@ -84,6 +93,9 @@ async function call(method, ...args) {
 }
 
 /* ---------- 页面注册表 ---------- */
+var NAV_ICONS = {"◈": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"3.5\" y=\"3.5\" width=\"7\" height=\"7\" rx=\"1.6\"/><rect x=\"13.5\" y=\"3.5\" width=\"7\" height=\"7\" rx=\"1.6\"/><rect x=\"3.5\" y=\"13.5\" width=\"7\" height=\"7\" rx=\"1.6\"/><rect x=\"13.5\" y=\"13.5\" width=\"7\" height=\"7\" rx=\"1.6\"/></svg>", "⚡": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M3 12.5h3.6l2-5 3 10 2.2-6h3.2\"/></svg>", "▤": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"3.5\" y=\"4.5\" width=\"17\" height=\"6\" rx=\"1.6\"/><rect x=\"3.5\" y=\"13.5\" width=\"17\" height=\"6\" rx=\"1.6\"/></svg>", "❄": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"12\" cy=\"12\" r=\"2.4\"/><path d=\"M12 3.5v3M12 17.5v3M3.5 12h3M17.5 12h3M6.2 6.2l2.1 2.1M15.7 15.7l2.1 2.1M17.8 6.2l-2.1 2.1M8.3 15.7l-2.1 2.1\"/></svg>", "⚿": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M12 3.6 19 6v5.6c0 3.9-2.9 7.1-7 8.8-4.1-1.7-7-4.9-7-8.8V6z\"/><path d=\"M12 11.2v3.4\"/></svg>", "▦": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"3.5\" y=\"3.5\" width=\"7\" height=\"7\" rx=\"1.4\"/><rect x=\"13.5\" y=\"3.5\" width=\"7\" height=\"7\" rx=\"1.4\"/><rect x=\"3.5\" y=\"13.5\" width=\"7\" height=\"7\" rx=\"1.4\"/><rect x=\"13.5\" y=\"13.5\" width=\"7\" height=\"7\" rx=\"1.4\"/><path d=\"M6 6.5h2M16 6.5h2M6 16.5h2M16 16.5h2\"/></svg>", "⛁": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><ellipse cx=\"12\" cy=\"6.2\" rx=\"7\" ry=\"2.7\"/><path d=\"M5 6.2v11.6c0 1.5 3.1 2.7 7 2.7s7-1.2 7-2.7V6.2\"/><path d=\"M5 12c0 1.5 3.1 2.7 7 2.7s7-1.2 7-2.7\"/></svg>", "⚙": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M12 4v6.5\"/><path d=\"M8 10.5h8\"/><rect x=\"5\" y=\"13.5\" width=\"14\" height=\"6\" rx=\"1.6\"/><path d=\"M8.5 4h7\"/></svg>", "⚒": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M4 7h9M17 7h3M4 12h3M11 12h9M4 17h9M17 17h3\"/></svg>", "🛰": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"12\" cy=\"12\" r=\"8.2\"/><circle cx=\"12\" cy=\"12\" r=\"2.2\"/><path d=\"M12 3.8v3.6M12 16.6v3.6M3.8 12h3.6M16.6 12h3.6\"/></svg>", "⬇": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M12 4v10.5\"/><path d=\"M7.8 10.6 12 14.8l4.2-4.2\"/><path d=\"M5 18.5h14\"/></svg>", "▣": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"3.5\" y=\"5\" width=\"17\" height=\"11\" rx=\"1.8\"/><path d=\"M9 19.5h6\"/><path d=\"M12 16v3.5\"/></svg>", "⊛": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M8.4 8.2h7.2c1.6 0 2.9 1.3 2.9 2.9v3.6c0 1.6-1.3 2.9-2.9 2.9H8.4c-1.6 0-2.9-1.3-2.9-2.9v-3.6c0-1.6 1.3-2.9 2.9-2.9z\"/><path d=\"M9.4 8.2V6.6M14.6 8.2V6.6\"/><path d=\"M9 12.4v1.4M15 12.4v1.4\"/></svg>", "⌨": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"3\" y=\"6\" width=\"18\" height=\"12\" rx=\"2\"/><path d=\"M7 10h.01M10.5 10h.01M14 10h.01M17.5 10h.01M7 13.4h10\"/></svg>", "✳": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M12 4.5v15\"/><path d=\"M4.9 8.2l14.2 7.6\"/><path d=\"M19.1 8.2 4.9 15.8\"/></svg>", "◎": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M2.6 12S6 5.8 12 5.8 21.4 12 21.4 12 18 18.2 12 18.2 2.6 12 2.6 12z\"/><circle cx=\"12\" cy=\"12\" r=\"2.8\"/></svg>", "ⓘ": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"12\" cy=\"12\" r=\"8.2\"/><path d=\"M12 11v5.2M12 7.9h.01\"/></svg>"};
+function navIco(k){ return NAV_ICONS[k] || k; }
+function navIco(k){ return NAV_ICONS[k] || k; }
 const PAGES = [
   { id: 'overview', name: '总览', ico: '◈', render: renderOverview },
   { id: 'perf', name: '性能', ico: '⚡', render: renderPerf },
@@ -93,7 +105,12 @@ const PAGES = [
   { id: 'apps', name: '应用管理', ico: '▦', render: renderApps },
   { id: 'backup', name: '分区备份', ico: '⛁', render: renderBackup },
   { id: 'flash', name: '刷机/恢复', ico: '⚙', render: renderFlash },
+  { id: 'restore', name: '原厂恢复', ico: '↺', render: renderRestore },
+  { id: 'tune', name: '调参/固件', ico: '⚒', render: renderTune },
+  { id: 'dji', name: '无人机调参', ico: '🛰', render: renderDji },
+  { id: 'fw', name: '固件仓库', ico: '⬇', render: renderFw },
   { id: 'screen', name: '投屏/截图', ico: '▣', render: renderMirrorV2 },
+  { id: 'goggles', name: '眼镜投屏', ico: '◎', render: renderGoggles },
   { id: 'pad', name: '虚拟手柄', ico: '⊛', render: renderPad },
   { id: 'term', name: '命令终端', ico: '⌨', render: renderTerm },
   { id: 'tools', name: '实用工具', ico: '✳', render: renderTools },
@@ -109,7 +126,7 @@ function buildSidebar() {
   PAGES.forEach(p => {
     const d = document.createElement('div');
     d.className = 'nav-item' + (p.id === curPage ? ' active' : '');
-    d.innerHTML = '<span class="nav-ico">' + p.ico + '</span><span>' + p.name + '</span>';
+    d.innerHTML = '<span class="nav-ico">' + navIco(p.ico) + '</span><span>' + p.name + '</span>';
     d.onclick = () => go(p.id);
     d.dataset.id = p.id;
     sb.appendChild(d);
@@ -136,7 +153,10 @@ function card(title, inner, extra = '') {
     inner + '</div>';
 }
 function stat(label, value, sub = '', color = '') {
-  return '<div class="stat">' +
+  const v = String(value == null ? '' : value);
+  /* 没连设备时值长这样：「- MHz」「- %」「-」—— 都不该染成语义色 */
+  const isEmpty = !v || !/[0-9]/.test(v);
+  return '<div class="stat' + (isEmpty ? ' is-empty' : '') + '">' +
     '<div class="stat-label">' + label + '</div>' +
     '<div class="stat-value ' + color + '">' + value + '</div>' +
     (sub ? '<div class="stat-sub">' + sub + '</div>' : '') +
@@ -180,8 +200,10 @@ async function renderOverview(wrap) {
         stat('电池', (d.battery.pct || '-') + '%', d.battery.status || '', 'green') +
         stat('调度策略', d.governor || '-', '', 'cyan') +
       '</div>' +
-      '<div style="margin-top:16px"><div class="bar"><div class="bar-fill ' + mc +
-        '" style="width:' + memPct + '%"></div></div></div>') +
+      (d.mem && d.mem.total
+        ? '<div style="margin-top:16px"><div class="bar"><div class="bar-fill ' + mc +
+          '" style="width:' + memPct + '%"></div></div></div>'
+        : '')) +
     card('快捷操作',
       '<div class="btn-row">' +
         '<button class="btn" onclick="scanDevice()">扫描设备</button>' +
@@ -224,7 +246,7 @@ async function doDropCaches() {
   else { toast('释放失败', 'err'); log('释放失败: ' + (r ? r.msg : '?'), 'err'); }
 }
 async function doReboot() {
-  if (!confirm('确定重启设备吗？')) return;
+  if (!await askConfirm('确定重启设备吗？')) return;
   await call('reboot_device');
   toast('已发送重启指令');
   log('已发送重启命令', 'warn');
@@ -357,7 +379,7 @@ async function applyZram() {
   const el = document.getElementById('zramSlider');
   if (!el) return;
   const mb = parseInt(el.value, 10);
-  if (!confirm('调整 zram 到 ' + mb + ' MB？\n期间 swap 会短暂中断约 5-10 秒。')) return;
+  if (!await askConfirm('调整 zram 到 ' + mb + ' MB？\n期间 swap 会短暂中断约 5-10 秒。')) return;
   log('调整 zram 到 ' + mb + ' MB …', 'hdr');
   toast('正在调整 zram…');
   const r = await call('resize_zram', mb);
@@ -402,7 +424,7 @@ async function renderFan(wrap) {
 }
 
 async function doFixScreen() {
-  if (!confirm('只有在屏幕黑掉（背光被误关）时才需要。继续？')) return;
+  if (!await askConfirm('只有在屏幕黑掉（背光被误关）时才需要。继续？')) return;
   const r = await call('backlight_fix');
   if (r && r.ok) { toast('背光已恢复', 'ok'); log('背光已恢复: ' + (r.msg || ''), 'ok'); }
   else { toast('执行失败', 'err'); }
@@ -435,6 +457,17 @@ async function renderRoot(wrap) {
         '<button class="btn" onclick="renderRoot(document.getElementById(\'pageWrap\'))">重新检测</button>' +
         '<button class="btn orange" onclick="doRootAdb()">一键开启 adb root</button>' +
       '</div>') +
+    card('ADB Root（只提权 adb，不改任何分区、不动数据）',
+      '<div id="adbdRootBox" class="sub">正在检测…</div>' +
+      '<div class="btn-row" style="margin-top:12px">' +
+        '<button class="btn blue" onclick="adbdRootGo(1)">开启 adb root</button>' +
+        '<button class="btn ghost" onclick="adbdRootGo(0)">恢复普通 adbd</button>' +
+        '<button class="btn ghost" onclick="adbdRootRefresh()">刷新状态</button>' +
+      '</div>' +
+      '<div style="font-size:12.5px;color:var(--txt2);line-height:1.8;margin-top:10px">' +
+      '原理：把 adbd-root 以 su 域启动（<code>--root_seclabel=u:r:su:s0</code>），只换掉 adb 服务的身份，' +
+      '不写 boot / dji_apk / super，任何分区和数据都不动。<br>需要设备已经 root。' +
+      '</div>') +
     card('Magisk 模块（' + ((ms && ms.modules) || []).length + '）', modRows) +
     card('说明',
       '<div style="font-size:12.5px;color:var(--txt2);line-height:1.9">' +
@@ -443,6 +476,7 @@ async function renderRoot(wrap) {
       '· 紧急时可在 recovery 里删 /data/adb/modules/模块名' +
       '</div>');
   log('Root 页已加载，root=' + (r.has_root ? '是' : '否'));
+  adbdRootRefresh();
 }
 
 async function doRootAdb() {
@@ -489,7 +523,7 @@ async function appPull(pkg) {
 }
 
 async function appUninstall(pkg) {
-  if (!confirm('确定卸载 ' + pkg + ' ?')) return;
+  if (!await askConfirm('确定卸载 ' + pkg + ' ?')) return;
   const r = await call('uninstall_app', pkg);
   if (r && r.ok) { toast('已卸载', 'ok'); log('卸载成功: ' + pkg, 'ok');
     renderApps(document.getElementById('pageWrap')); }
@@ -497,7 +531,8 @@ async function appUninstall(pkg) {
 }
 
 async function doInstallApk() {
-  const r = await call('pick_install_apk');
+  const _ap = await pickFile({ title:'选择 APK', exts:'apk' });
+  const r = _ap ? await call('pick_install_apk', _ap) : { ok:false };
   if (!r || !r.ok) { if (r && r.msg) log(r.msg, 'warn'); return; }
   toast('正在安装…');
   log('安装: ' + r.path, 'hdr');
@@ -610,9 +645,10 @@ async function bakDownload(name) {
 }
 
 async function bakFlash(name) {
-  const img = await call('pick_image');
+  const _ip = await pickFile({ title:'选择镜像文件', exts:'img' });
+  const img = _ip ? { ok:true, path:_ip } : { ok:false };
   if (!img || !img.ok) return;
-  if (!confirm('把\n' + img.path + '\n刷进 ' + name + ' 分区？\n\n会先自动备份原分区，写入后回读校验；校验不通过会自动刷回。')) return;
+  if (!await askConfirm('把\n' + img.path + '\n刷进 ' + name + ' 分区？\n\n会先自动备份原分区，写入后回读校验；校验不通过会自动刷回。')) return;
   toast('正在刷入 ' + name + ' …');
   log('===== adb 直刷 ' + name + ' =====', 'hdr');
   const r = await call('flash_partition_adb', name, img.path);
@@ -653,6 +689,26 @@ async function renderFlash(wrap) {
         '<button class="btn" onclick="fastbootRebootSys()">从 FB 重启到系统</button>' +
         '<button class="btn ghost" onclick="refreshFlash()">刷新状态</button>' +
       '</div>') +
+    card('系统槽位（A/B 双系统）',
+      '<div style="font-size:12.5px;color:var(--txt2);line-height:1.9;margin-bottom:12px">' +
+      '这台遥控器是 <b>A/B 双槽</b> 设备：Android 在一个槽，另一个槽可以放第二个系统（比如鸿蒙移植包）。' +
+      '切槽就等于切系统，切换不动任何数据。</div>' +
+      '<div id="slotNow" style="font-size:13px;color:var(--txt3);margin-bottom:12px">读取中…</div>' +
+      '<div class="btn-row" style="margin-bottom:8px">' +
+        '<button class="btn blue" onclick="slotSwitchA()">一键切到 A 槽（重启→切槽→重启）</button>' +
+        '<button class="btn blue" onclick="slotSwitchB()">一键切回 B 槽</button>' +
+      '</div>' +
+      '<div class="btn-row">' +
+        '<button class="btn" onclick="slotRefresh()">刷新</button>' +
+        '<button class="btn orange" onclick="slotToFastboot()">进入 Fastboot</button>' +
+        '<button class="btn blue" onclick="slotSetA()">切到 A 槽</button>' +
+        '<button class="btn blue" onclick="slotSetB()">切到 B 槽</button>' +
+        '<button class="btn" onclick="slotRebootSys()">从 FB 重启</button>' +
+      '</div>' +
+      '<div class="tip info" style="margin-top:12px">' +
+      '★ 系统里没有 bootctl，切槽只能在 Fastboot 里做（点上面「进入 Fastboot」）<br>' +
+      '★ 切槽只改「下次从哪个槽启动」，不写任何系统文件<br>' +
+      '★ 目标槽里系统起不来时，ABL 会自己回退到能用的槽（实测有效，不会变砖）</div>') +
     card('Bootloader 解锁',
       '<div class="btn-row">' +
         '<button class="btn" onclick="checkBL()">查询解锁状态</button>' +
@@ -727,6 +783,7 @@ async function renderFlash(wrap) {
       '</div>');
   log('刷机页已加载，模式=' + mode);
   setTimeout(initAdbFlash, 120);
+  setTimeout(slotRefresh, 200);
 }
 
 let flashImg = null;
@@ -741,8 +798,78 @@ function refreshFlash() {
   if (w) renderFlash(w);
 }
 
+/* ---- 系统槽位 ---- */
+function slotSwitchA() { return slotSwitch('a'); }
+function slotSwitchB() { return slotSwitch('b'); }
+
+function slotSetA() { return slotSet('a'); }
+function slotSetB() { return slotSet('b'); }
+
+
+async function slotRefresh() {
+  const el = document.getElementById('slotNow');
+  if (el) el.textContent = '读取中…';
+  const d = await call('slot_status');
+  if (!el) return;
+  if (!d || d.ok === false) { el.textContent = '读取失败：' + ((d && d.msg) || '未知'); return; }
+  const modeTxt = d.mode === 'fastboot' ? 'Fastboot 模式' : (d.mode === 'adb' ? 'ADB 模式' : '未连接');
+  let html = '当前槽：<b style="color:var(--txt);font-size:15px">' + (d.current ? d.current.toUpperCase() : '读不到') +
+    '</b>　另一个槽：<b style="color:var(--txt)">' + (d.other ? d.other.toUpperCase() : '-') + '</b>' +
+    '　连接：<b style="color:var(--txt)">' + modeTxt + '</b>';
+  if (d.verified) html += '<br><span style="color:var(--txt3)">verifiedbootstate=' + esc(d.verified) + ' · flash.locked=' + esc(d.locked || '-') + '</span>';
+  if (d.why) html += '<br><span style="color:var(--orange)">' + esc(d.why) + '</span>';
+  el.innerHTML = html;
+}
+
+async function slotSet(t) {
+  const d = await call('slot_status');
+  if (d && d.mode !== 'fastboot') {
+    toast('现在不在 Fastboot，切不了槽。先点「进入 Fastboot」', 'err');
+    return;
+  }
+  const msg = '把活动槽切到 ' + t.toUpperCase() + '？' + String.fromCharCode(10, 10) +
+    '只改「下次从哪个槽启动」，不写系统文件；' + String.fromCharCode(10) +
+    '目标槽里系统起不来时，ABL 会自己回退到能用的槽。';
+  if (!await askConfirm(msg)) return;
+  const r = await call('slot_set', t);
+  toast((r && r.msg) || (r && r.ok ? '已切换' : '失败'), r && r.ok ? 'ok' : 'err');
+  log((r && r.msg) || '', r && r.ok ? 'ok' : 'err');
+  slotRefresh();
+}
+
+async function slotSwitch(t) {
+  const d = await call('slot_status');
+  if (!d || d.mode === 'none') { toast('没有检测到设备', 'err'); return; }
+  const lines = [
+    '现在把活动槽切到 ' + t.toUpperCase() + '，然后重启？',
+    '',
+    '流程：重启进 Fastboot → fastboot set_active ' + t + ' → 重启。',
+    '只改「下次从哪个槽启动」，不写系统文件；',
+    '目标槽起不来时，ABL 会自己回退到能用的槽。'
+  ];
+  if (!await askConfirm(lines.join(String.fromCharCode(10)))) return;
+  toast('正在切槽，别拔线…', 'warn');
+  const r = await call('slot_switch', t);
+  toast((r && r.msg) || (r && r.ok ? '已下发' : '失败'), r && r.ok ? 'ok' : 'err');
+  log((r && r.msg) || '', r && r.ok ? 'ok' : 'err');
+  const steps = (r && r.detail && r.detail.steps) || [];
+  steps.forEach(function (x) { log(x, 'info'); });
+}
+
+async function slotToFastboot() {
+  if (!await askConfirm('重启到 Fastboot 模式去切槽？')) return;
+  const r = await call('slot_to_fastboot');
+  toast((r && r.msg) || (r && r.ok ? '已下发' : '失败'), r && r.ok ? 'ok' : 'err');
+  setTimeout(slotRefresh, 12000);
+}
+
+async function slotRebootSys() {
+  const r = await call('slot_reboot_system');
+  toast((r && r.msg) || (r && r.ok ? '已下发' : '失败'), r && r.ok ? 'ok' : 'err');
+}
+
 async function toFastboot() {
-  if (!confirm('重启到 Fastboot 模式？\n\n设备会断开并进入 bootloader。')) return;
+  if (!await askConfirm('重启到 Fastboot 模式？\n\n设备会断开并进入 bootloader。')) return;
   const r = await call('reboot_bootloader');
   toast(r && r.ok ? '已发送，等待设备进入 Fastboot' : '发送失败',
         r && r.ok ? 'ok' : 'err');
@@ -767,8 +894,8 @@ async function checkBL() {
 }
 
 async function doUnlock() {
-  if (!confirm('解锁 Bootloader？\n\n⚠ 会清空设备全部数据！\n⚠ 保修失效！\n\n确定继续？')) return;
-  if (!confirm('再确认一次：真的要解锁 BL 吗？')) return;
+  if (!await askConfirm('解锁 Bootloader？\n\n⚠ 会清空设备全部数据！\n⚠ 保修失效！\n\n确定继续？')) return;
+  if (!await askConfirm('再确认一次：真的要解锁 BL 吗？')) return;
   log('正在解锁 BL…', 'hdr');
   const r = await call('fastboot_oem', 'unlock');
   toast(r && r.ok ? '已发送解锁指令' : '失败', r && r.ok ? 'ok' : 'err');
@@ -780,7 +907,8 @@ async function doLock() {
 }
 
 async function pickImage() {
-  const r = await call('pick_image');
+  const _p = await pickFile({ title:'选择镜像文件', exts:'img' });
+  const r = _p ? { ok:true, path:_p } : { ok:false };
   if (r && r.ok) {
     flashImg = r.path;
     const el = document.getElementById('imgName');
@@ -791,7 +919,7 @@ async function pickImage() {
 
 async function flashPart(part) {
   if (!flashImg) { toast('请先选择镜像', 'err'); return; }
-  if (!confirm('把镜像刷到 ' + part + ' ？\n\n刷错可能变砖！')) return;
+  if (!await askConfirm('把镜像刷到 ' + part + ' ？\n\n刷错可能变砖！')) return;
   log('刷写 ' + part + ' …', 'hdr');
   toast('正在刷写…');
   const r = await call('fastboot_flash', part, flashImg);
@@ -1101,142 +1229,484 @@ async function cleanTmp() {
   toast(r && r.ok ? '临时文件已清理' : '失败', r && r.ok ? 'ok' : 'err');
 }
 async function toRecovery() {
-  if (!confirm('重启到 recovery？')) return;
+  if (!await askConfirm('重启到 recovery？')) return;
   await call('reboot_recovery');
   toast('已发送');
+}
+
+/* ================= 页面：原厂恢复 ================= */
+async function renderRestore(wrap) {
+  wrap.innerHTML = pageHead('原厂恢复', '把 DJI 砍掉的东西要回来：完整设置、谷歌套件、导航条') +
+    '<div id="rsBody"><div class="empty"><div class="empty-ico">◌</div>读取中…</div></div>';
+  await refreshRestore();
+}
+
+async function refreshRestore() {
+  const box = document.getElementById('rsBody');
+  if (!box) return;
+  const r = await call('restore_all_status');
+  if (!r || !r.ok) {
+    box.innerHTML = '<div class="empty">读取失败：' + esc((r && r.msg) || '没有连接设备') + '</div>';
+    return;
+  }
+  box.innerHTML = rsSettingsCard(r.settings) + rsGmsCard(r.gms) + rsNavCard(r.navbar);
+}
+
+function rsSettingsCard(s) {
+  if (!s) return '';
+  const tag = s.which === 'full'
+    ? '<span class="pill ok">完整版</span>'
+    : (s.which === 'dpad' ? '<span class="pill warn">DJI 精简版</span>'
+                          : '<span class="pill">未识别</span>');
+  let body = '<div style="margin-top:6px">' +
+    kv('当前设置', tag, true) +
+    kv('完整版 Settings', s.full_present ? ('有 · v' + (s.full_version || '?')) : '这台没有') +
+    kv('精简版 dpad_settings', s.dpad_present ? (s.dpad_path || '在') : '不在') +
+    '</div>' +
+    '<div class="tip">' + esc(s.detail || '') + '</div>';
+
+  if (s.which === 'dpad' && s.full_present) {
+    body += '<div class="btn-row" style="margin-top:12px">' +
+      '<button class="btn green" onclick="doSettingsRestore()">恢复成完整设置</button>' +
+      '</div>' +
+      '<div class="tip">做法是把 vendor 里那个顶掉它的 apk 改个名，不写系统分区。' +
+      '随时能改回来。</div>';
+  } else if (s.which === 'full' && s.dpad_present) {
+    body += '<div class="btn-row" style="margin-top:12px">' +
+      '<button class="btn ghost" onclick="doSettingsRevert()">改回 DJI 精简版</button>' +
+      '</div>' +
+      '<div class="tip">改回去会丢掉「指南针校准」「证书信息」这两项 DJI 自带的页面。</div>';
+  }
+  return card('系统设置', body);
+}
+
+function rsGmsCard(g) {
+  if (!g) return '';
+  const items = (g.items || []).map(it =>
+    '<div class="kv">' +
+      '<span class="k">' + esc(it.name) + '</span>' +
+      '<span class="v">' + (it.installed
+        ? '<span class="pill ok">已装 ' + esc(it.version || '') + '</span>'
+        : '<span class="pill">没装</span>') + '</span>' +
+    '</div>').join('');
+  let body = '<div style="margin-top:6px">' + items + '</div>' +
+    (g.abi ? '<div class="tip">设备 ABI：' + esc(g.abi) + '</div>' : '');
+
+  body += '<div class="btn-row" style="margin-top:12px">' +
+    '<button class="btn green" onclick="doGmsInstall()">从自带仓库安装</button>' +
+    '<button class="btn" onclick="doGmsPickDir()">从文件夹安装</button>' +
+    '</div>' +
+    '<div class="tip">装的时候会带 <code>--abi arm64-v8a</code>，DJI 给 PMS 打了补丁，' +
+    '不加这个会报 Error deriving application ABI。三个包的顺序是 GSF → GmsCore → Phonesky。</div>';
+  return card('谷歌套件', body);
+}
+
+function rsNavCard(n) {
+  if (!n) return '';
+  const overlays = (n.overlays || []).length
+    ? n.overlays.map(o => '<div class="hint mono">' + esc(o) + '</div>').join('')
+    : '<div class="tip">没有额外 overlay</div>';
+  let body = '<div style="margin-top:6px">' +
+    kv('导航模式', esc(n.mode_text || n.mode || '未知')) +
+    kv('小白条高度', n.height_px ? (n.height_px + ' px') : '未取到（导航条没起来）') +
+    '</div>' +
+    '<div class="tip">' + esc(n.hint || '') + '</div>' +
+    '<div class="sec-title">已挂 overlay</div>' + overlays +
+    '<div class="btn-row" style="margin-top:12px">' +
+      '<input id="navH" type="text" value="24" ' +
+        'style="width:90px;padding:10px 12px;border-radius:10px;' +
+        'border:1px solid rgba(255,255,255,.1);background:rgba(0,0,0,.35);' +
+        'color:var(--txt);font-size:13px;outline:none">' +
+      '<button class="btn" onclick="doNavSet()">设小白条高度(dp)</button>' +
+    '</div>';
+  return card('导航条 / 小白条', body);
+}
+
+async function doSettingsRestore() {
+  if (!await askConfirm('恢复成完整设置？只改 apk 名字，不写系统分区，随时能改回来。')) return;
+  const r = await call('settings_restore');
+  toast(r && r.ok ? '已恢复' : ('失败：' + ((r && r.msg) || '')), r && r.ok ? 'ok' : 'err');
+  log((r && r.msg) || '', r && r.ok ? 'ok' : 'err');
+  await refreshRestore();
+}
+
+async function doSettingsRevert() {
+  if (!await askConfirm('改回 DJI 精简版？指南针校准和证书这两页会跟着消失。')) return;
+  const r = await call('settings_revert');
+  toast(r && r.ok ? '已还原' : ('失败：' + ((r && r.msg) || '')), r && r.ok ? 'ok' : 'err');
+  await refreshRestore();
+}
+
+async function doGmsInstall() {
+  if (!await askConfirm('装谷歌套件？会占大约 100MB，装完重启一次。')) return;
+  toast('安装中，可能要两三分钟…');
+  const r = await call('gms_install', '');
+  if (r && r.log) r.log.forEach(l => log('  ' + l, 'dim'));
+  toast(r && r.ok ? '装好了，重启生效' : ('失败：' + ((r && r.msg) || '')), r && r.ok ? 'ok' : 'err');
+  log((r && r.msg) || '', r && r.ok ? 'ok' : 'err');
+  await refreshRestore();
+}
+
+async function doGmsPickDir() {
+  const d = await call('gms_pick_dir');
+  if (!d || !d.path) return;
+  log('选中的目录: ' + d.path, 'dim');
+  const r = await call('gms_install', d.path);
+  if (r && r.log) r.log.forEach(l => log('  ' + l, 'dim'));
+  toast(r && r.ok ? '装好了' : ('失败：' + ((r && r.msg) || '')), r && r.ok ? 'ok' : 'err');
+  await refreshRestore();
+}
+
+async function doNavSet() {
+  const el = document.getElementById('navH');
+  const v = el ? el.value.trim() : '24';
+  const r = await call('navbar_set', v);
+  toast(r && r.ok ? (r.msg || '已写入') : ('失败：' + ((r && r.msg) || '')),
+        r && r.ok ? 'ok' : 'err');
+  if (r && r.out) log(r.out, 'dim');
+  await refreshRestore();
+}
+
+/* ================= 页面：眼镜投屏 ================= */
+const GG_MODEL = {
+  goggles3: 'DJI Goggles 3',
+  goggles2: 'DJI Goggles 2',
+  integra:  'DJI Goggles Integra',
+  n3:       'DJI Goggles N3',
+  unknown:  '认不出型号（DJI USB 设备）',
+};
+
+async function renderGoggles(wrap) {
+  call('goggles_prewarm');
+  wrap.innerHTML = pageHead('眼镜投屏',
+    '把电脑画面送进 DJI 眼镜；G3 改模拟（改固件）单独一栏') +
+    '<div id="ggBody"><div class="empty"><div class="empty-ico">◌</div>读取中…</div></div>';
+  await refreshGoggles();
+}
+
+async function refreshGoggles() {
+  const box = document.getElementById('ggBody');
+  if (!box) return;
+  const r = await call('goggles_status');
+  if (!r || !r.ok) {
+    box.innerHTML = '<div class="empty">读取失败：' + esc((r && r.msg) || '没有响应') + '</div>';
+    return;
+  }
+  box.innerHTML = ggDeviceCard(r.goggles) + ggStreamCard() + ggToolsCard(r.tools) +
+                  ggAnalogCard() + ggHowCard() + ggWarnCard();
+  ggRefreshStream();
+}
+
+function ggDeviceCard(g) {
+  let body;
+  if (!g || !g.found) {
+    body = '<div class="tip">没认到眼镜。眼镜用 USB-C 线插在电脑上，然后点下面的「重新检测」。' +
+           '<br>注意：眼镜如果是先开机再插线，USB 口会停在手机模式，电脑看不到——' +
+           '把眼镜关机再插着线开机就行。</div>';
+  } else {
+    const rows = (g.items || []).map(function (it) {
+      const m = GG_MODEL[it.model] || it.model;
+      return kv(it.name || 'DJI 设备', esc(m) +
+        '<span style="color:var(--txt3);font-size:11.5px"> · ' + esc(it.status || '') + '</span>');
+    }).join('');
+    body = '<div style="margin-top:6px">' + rows + '</div>';
+  }
+  const head = g && g.found
+    ? '<span class="pill ok">已连接</span>'
+    : '<span class="pill warn">未检测到</span>';
+  return card('眼镜',
+    kv('状态', head) + body +
+    '<div class="btn-row"><button class="btn" onclick="refreshGoggles()">重新检测</button></div>',
+    '插上 USB 就会自动认型号');
+}
+
+/* ---------- 推流（G2 / Integra）：采集 + 编码 + USB 都在我们自己这边 ---------- */
+
+const GG_FPS = [60, 75, 90, 100];
+const GG_BR = [8, 12, 16, 20, 24, 30, 40];
+
+function ggStreamCard() {
+  const fps = GG_FPS.map(function (v) {
+    return '<option value="' + v + '"' + (v === 90 ? ' selected' : '') + '>' + v + '</option>';
+  }).join('');
+  const br = GG_BR.map(function (v) {
+    return '<option value="' + v + '"' + (v === 24 ? ' selected' : '') + '>' + v + ' Mbps</option>';
+  }).join('');
+  const inner =
+    '<div id="ggsBody"><div class="tip">正在读取推流环境…</div></div>' +
+    '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px">' +
+      '<label style="font-size:12px;color:var(--txt3)">帧率</label>' +
+      '<select id="ggsFps" class="btn ghost" style="padding:4px 8px">' + fps + '</select>' +
+      '<label style="font-size:12px;color:var(--txt3)">码率</label>' +
+      '<select id="ggsBr" class="btn ghost" style="padding:4px 8px">' + br + '</select>' +
+      '<label style="font-size:12px;color:var(--txt3)">显示器</label>' +
+      '<input id="ggsDisp" value="0" style="width:46px;padding:4px 6px;border-radius:8px;border:1px solid var(--line2);background:transparent;color:inherit">' +
+    '</div>' +
+    '<div class="btn-row" style="margin-top:10px">' +
+      '<button class="btn primary" onclick="ggStartStream()">开始推流</button>' +
+      '<button class="btn ghost" onclick="ggStopStream()">停止</button>' +
+      '<button class="btn ghost" onclick="ggRefreshStream()">刷新状态</button>' +
+    '</div>' +
+    '<div class="tip" style="margin-top:8px">G2 / Integra 走这条；G3 的原厂固件不收这条通道，见下面「G3 改模拟」。</div>';
+  return card('投屏到眼镜（G2 / Integra）', inner, '自家管线');
+}
+
+async function ggRefreshStream() {
+  const box = document.getElementById('ggsBody');
+  if (!box) return;
+  const r = await call('goggles_stream_status');
+  if (!r || !r.ok) { box.innerHTML = '<div class="tip">读不到推流状态</div>'; return; }
+  const pill = function (on, txt) {
+    return '<span class="pill" style="margin-left:6px">' + txt + '</span>';
+  };
+  let rows = kv('推流', r.running ? '进行中 · ' + r.uptime + 's' : '未开始');
+  rows += kv('采集编码', r.encoder ? esc(r.encoder) : (r.ffmpeg_ok ? '<span class="pill ok">自动挑硬件编码</span>' : '未识别（需要 ffmpeg）'));
+  rows += kv('USB 驱动', r.dll_ok ? '已就绪' : '缺 libusb0_device.dll');
+  rows += kv('ffmpeg', r.ffmpeg_ok ? esc(r.ffmpeg) : '没找到');
+  rows += kv('推流组件', r.vendor_ok ? '已内嵌' : ('加载失败：' + esc(r.vendor_err || '')));
+  if (r.running) {
+    rows += kv('已发帧', String(r.frames || 0));
+    if (r.last) rows += kv('最近', esc(String(r.last).slice(0, 70)));
+  }
+  if (r.error) rows += kv('错误', '<span style="color:#ff9b9b">' + esc(r.error) + '</span>');
+  box.innerHTML = rows + (r.supported && r.supported.g2
+    ? '<div class="tip" style="margin-top:8px">前提都齐了，接上眼镜点「开始推流」。' +
+      '眼镜里进 More → DJI Virtual Flight 就能看到画面。</div>'
+    : '<div class="tip" style="margin-top:8px">还差东西：' +
+      (!r.ffmpeg_ok ? '没有 ffmpeg（放一个 ffmpeg.exe 到内置目录）；' : '') +
+      (!r.dll_ok ? '没有 DJI USB 驱动（装一次 DJI Assistant 2）；' : '') +
+      (!r.vendor_ok ? '推流组件没起来；' : '') + '</div>');
+}
+
+async function ggStartStream() {
+  const fps = parseInt((document.getElementById('ggsFps') || {}).value || '90', 10);
+  const br = parseInt((document.getElementById('ggsBr') || {}).value || '24', 10);
+  const disp = parseInt((document.getElementById('ggsDisp') || {}).value || '0', 10);
+  const r = await call('goggles_stream_start', disp, fps, br, true, '');
+  toast((r && r.msg) || '已发送开始命令', r && r.ok ? 'ok' : 'warn');
+  setTimeout(ggRefreshStream, 800);
+}
+
+async function ggStopStream() {
+  const r = await call('goggles_stream_stop');
+  toast((r && r.msg) || '已停止', r && r.ok ? 'ok' : 'warn');
+  setTimeout(ggRefreshStream, 500);
+}
+
+function ggToolsCard(list) {
+  if (!list || !list.length) return '';
+  const cards = list.map(function (t) {
+    const fit = t.applies
+      ? '<span class="pill ok">适用于当前眼镜</span>'
+      : '<span class="pill">通用</span>';
+    const inst = t.installed
+      ? '<span class="pill ok">已安装</span>'
+      : (t.bundled ? '<span class="pill ok">安装包已内置</span>' : '<span class="pill warn">未内置</span>');
+    const sup = (t.supports || []).map(function (k) { return GG_MODEL[k] || k; }).join(' / ');
+    const btns = [];
+    if (t.installed) {
+      btns.push('<button class="btn" onclick="ggLaunch(\'' + t.key + '\')">启动</button>');
+      btns.push('<button class="btn" onclick="ggDir(\'' + t.key + '\')">打开目录</button>');
+    } else if (t.bundled) {
+      btns.push('<button class="btn" onclick="ggInstall(\'' + t.key + '\')">一键安装</button>');
+      btns.push('<button class="btn ghost" onclick="ggDir(\'' + t.key + '\')">看安装包</button>');
+    } else {
+      btns.push('<button class="btn" onclick="ggDownload(\'' + t.key + '\')">打开下载页</button>');
+    }
+    btns.push('<button class="btn ghost" onclick="ggRepo(\'' + t.key + '\')">源码</button>');
+    const sizeLine = t.bundled
+      ? kv('内置大小', esc(t.bundle_mb + ' MB'))
+      : kv('内置', '<span style="color:#ffb74d">没有，放一个到内置目录就自动认</span>');
+    return card(t.name,
+      kv('许可', esc(t.license)) +
+      kv('支持的眼镜', esc(sup)) +
+      kv('状态', inst) +
+      kv('适配', fit) + sizeLine +
+      (t.exe ? kv('本机路径', '<span class="mono" style="font-size:11.5px">' + esc(t.exe) + '</span>') : '') +
+      '<div class="tip" style="margin-top:8px">' + esc(t.note) + '</div>' +
+      '<div class="btn-row">' + btns.join('') + '</div>',
+      t.installed ? '已就绪' : (t.bundled ? '点「一键安装」就行' : '没内置，点「打开下载页」'));
+  }).join('');
+  return cards + card('内置目录',
+    '<div class="tip">工具箱里带的安装包都在这里，放进去的 exe 会自动被认出来。' +
+    'Shramko 的新版作者是走邮件发放的，你自己下到以后丢进这个目录，本页就会显示「安装包已内置」。</div>' +
+    '<div class="btn-row"><button class="btn" onclick="ggPayload()">打开内置目录</button></div>',
+    '自带 Goggles Bridge 安装包');
+}
+
+function ggAnalogCard() {
+  return card('G3 改模拟（改固件）',
+    '<div class="tip" style="margin-bottom:10px">这是<b>另一件事</b>：让 Goggles 3 直接收模拟图传（CVBS/FM），' +
+    '不是投屏。要动眼镜固件/射频，跟上面两个投屏工具无关。</div>' +
+    '<div style="line-height:1.9;font-size:13px">' +
+    '<b>Visor（Analog VRX，Beta）</b> — 把 G3 自己的射频硬件改成模拟接收，不用外挂接收模块。' +
+    '眼镜 USB 连电脑，他们的软件从服务端下发安装；目前是试验阶段，没有公开发售。<br>' +
+    '<b>OpenDJI</b> — 开源研究框架（Goggles 3 <span class="mono">ZV902</span> / N3 <span class="mono">ZV300</span>），' +
+    '含 ADB root、Sparrow2 5.8G SDR、模拟 FM/CVBS 解调、固件矩阵等文档，<b>已内置在本地</b>。' +
+    '</div>' +
+    '<div class="btn-row">' +
+    '<button class="btn" onclick="ggVisor()">Visor 官网</button>' +
+    '<button class="btn ghost" onclick="ggPayload()">打开内置目录（含 OpenDJI）</button>' +
+    '</div>' +
+    '<div class="tip" style="margin-top:10px">只对自己名下的眼镜做；OpenDJI 明确是<b>只收不发</b>' +
+    '（发射寄存器在软件层被硬锁）。刷之前先把固件版本记下来，DJI 有可能在新固件里堵这个口子。</div>',
+    '另一码事：动的是固件');
+}
+
+function ggHowCard() {
+  return card('怎么用',
+    '<div class="tip" style="margin-bottom:8px">两个工具的套路一样：眼镜 USB 线插电脑，' +
+    '电脑端跑程序，画面走 USB 进眼镜；眼镜那边显示就是你电脑的屏幕。</div>' +
+    '<div style="line-height:1.9;font-size:13px">' +
+    '<b>1.</b> 眼镜用原装 USB-C 线接到电脑（别用充电线、别插 Hub）<br>' +
+    '<b>2.</b> 打开对应工具，点 Start / 开始<br>' +
+    '<b>3.</b> 第一次会装 USB 驱动，Windows 会弹一次确认，允许<br>' +
+    '<b>4.</b> 电脑屏幕就进眼镜了；这时开模拟器（Liftoff / VelociDrone / TRYP / Uncrashed 都行）<br>' +
+    '<b>5.</b> Goggles 3 的头部追踪会按 100Hz 送到 opentrack（UDP 4242），模拟器里就能转头<br>' +
+    '<b>6.</b> 用完点 Stop，眼镜会自己回到 DJI 界面' +
+    '</div>' +
+    '<div class="tip" style="margin-top:10px">画面默认 1920×1080，Goggles 3 大概 100 帧；' +
+    '延迟在 Windows 上实测十几毫秒级（工具官方数据）。</div>');
+}
+
+function ggWarnCard() {
+  return card('要知道的',
+    '<div style="line-height:1.85;font-size:12.5px;color:var(--txt3)">' +
+    '· 两个工具都是<b>免费开源</b>的，不用买、不用破解，认许可就行：' +
+    'Shramko Goggles Link 是 AGPL-3.0，Goggles Bridge 是 GPL-3.0<br>' +
+    '· Shramko 在 Goggles 3 上会在眼镜里起一个接收端（USB-debug root），' +
+    '<b>不写 /system</b>；结束会话后 SELinux 会恢复 enforcing<br>' +
+    '· 眼镜断电就结束 root 会话；想彻底清掉，跑一次工具的 <span class="mono">--uninstall</span><br>' +
+    '· 装 Shramko 之前把 DJI Assistant 2 关掉，它会把眼镜的 USB 独占<br>' +
+    '· 投屏工具是<b>随工具箱一起发的</b>，装了就能直接用；G3 改模拟要动眼镜固件，单独一栏说明' +
+    '</div>');
+}
+
+async function ggDownload(key) {
+  const r = await call('goggles_open_download', key);
+  toast((r && r.msg) || '已打开', r && r.ok ? 'ok' : 'err');
+}
+async function ggRepo(key) {
+  const r = await call('goggles_open_repo', key);
+  toast((r && r.msg) || '已打开', r && r.ok ? 'ok' : 'err');
+}
+async function ggLaunch(key) {
+  const r = await call('goggles_launch', key);
+  toast((r && r.msg) || '已启动', r && r.ok ? 'ok' : 'err');
+}
+async function ggInstall(key) {
+  const r = await call('goggles_install', key);
+  toast((r && r.msg) || '已开始安装', r && r.ok ? 'ok' : 'err');
+}
+async function ggPayload() {
+  const r = await call('goggles_open_payload');
+  toast((r && r.msg) || '', r && r.ok ? 'ok' : 'err');
+}
+async function ggVisor() {
+  const r = await call('goggles_visor');
+  toast((r && r.msg) || '已打开', r && r.ok ? 'ok' : 'err');
+}
+async function ggDir(key) {
+  const r = await call('goggles_open_dir', key);
+  toast((r && r.msg) || '', r && r.ok ? 'ok' : 'err');
 }
 
 /* ================= 页面：关于 ================= */
 async function renderAbout(wrap) {
   const info = await call('hello');
-  wrap.innerHTML = pageHead('关于', '版本信息与免责声明') +
+  const ver = (info && info.ver) || '6.27';
+  const author = (info && info.author) || '软糖布丁';
+  wrap.innerHTML = pageHead('关于', '版本信息、作者与免责声明') +
     card('软件信息',
-      '<div style="font-size:24px;font-weight:800;letter-spacing:-.5px;margin-bottom:8px">' +
-        esc((info && info.name) || 'RC 搞机工具箱') + '</div>' +
-      '<div style="font-size:13px;color:var(--txt2)">版本 v' + ((info && info.ver) || '4.0') +
-      '&nbsp;&nbsp;·&nbsp;&nbsp;作者：' + esc((info && info.author) || '软糖布丁') + '</div>' +
-      '<div style="font-size:12px;color:var(--txt3);margin-top:6px">' +
-      '专为 DJI RC2 遥控器（rc331 / Android 11）打造</div>') +
-    card('外观设置',
-      '<div style="font-size:12.5px;color:var(--txt2);line-height:1.9;margin-bottom:12px">' +
-      '给工具箱换一张自己的背景图，界面玻璃会实时透出壁纸，更有质感。' +
+      '<div style="display:flex;align-items:center;gap:14px">' +
+        '<img src="assets/favicon.ico?v=1" width="46" height="46" alt="" ' +
+             'style="border-radius:12px;flex:0 0 auto;box-shadow:0 8px 22px -10px rgba(94,106,210,.9)">' +
+        '<div style="min-width:0">' +
+          '<div style="font-size:19px;font-weight:620;letter-spacing:-.02em">' +
+            esc((info && info.name) || 'RC 搞机工具箱') + '</div>' +
+          '<div style="font-size:12.5px;color:var(--txt2);margin-top:3px">' +
+            'v' + esc(ver) + '　·　作者 ' + esc(author) + '</div>' +
+        '</div>' +
       '</div>' +
-      '<div style="display:flex;gap:10px;flex-wrap:wrap">' +
-        '<button class="btn blue" onclick="pickWallpaper()">选择壁纸图片</button>' +
+      '<div class="tip" style="margin-top:14px">' +
+        '给 DJI 遥控器（RC 2 / RC Pro / RC 1 / RC Plus / RC Pro 2）用的电脑端工具：' +
+        '分区备份、ADB 直刷、投屏点按、无人机调参、A/B 槽切换。' +
+      '</div>') +
+    card('链接',
+      '<div class="btn-row">' +
+        '<button class="btn" onclick="openUrl(\'https://github.com/456erddgr/rc-gaoji-toolbox\')">GitHub 仓库</button>' +
+        '<button class="btn" onclick="openUrl(\'https://github.com/456erddgr/rc-gaoji-toolbox/releases\')">下载旧版本</button>' +
+        '<button class="btn" onclick="openUrl(\'https://github.com/456erddgr/rc-gaoji-toolbox/issues\')">问题反馈</button>' +
+      '</div>' +
+      '<div class="tip" style="margin-top:12px">' +
+        '免责声明、更新记录、图文教程都在仓库里；连不上 GitHub 时文末有网盘备用。' +
+      '</div>') +
+    card('外观设置',
+      '<div style="font-size:12.5px;color:var(--txt2);line-height:1.85;margin-bottom:12px">' +
+        '标题栏右上角「外观」里可以调：明暗主题、液态玻璃开关、磨砂强度、玻璃厚度、' +
+        '圆角大小、背景虚化与亮度、界面动画开关。' +
+      '</div>' +
+      '<div class="btn-row">' +
+        '<button class="btn blue" onclick="if(window.RC2Settings)RC2Settings.open()">打开外观设置</button>' +
+        '<button class="btn" onclick="pickWallpaper()">选一张壁纸</button>' +
         '<button class="btn ghost" onclick="clearWallpaper()">恢复默认背景</button>' +
       '</div>') +
-    card('免责声明',
-      '<div class="modal-body" style="max-height:340px;padding:0;background:transparent">' +
-        esc(DISCLAIMER) + '</div>') +
     card('技术说明',
       '<div style="font-size:12.5px;color:var(--txt2);line-height:1.9">' +
-      '· 界面：HTML/CSS/JS + WebView2 —— 真正的液态玻璃（backdrop-filter）与 60fps 动效<br>' +
-      '· 后端：Python，直接调用 adb / fastboot / scrcpy<br>' +
-      '· su 用绝对路径 /debug_ramdisk/su（旧版失效的根因）<br>' +
-      '· 所有资源内嵌在 exe 里，不依赖外部安装' +
-      '</div>');
+        '· 界面：HTML/CSS/JS + Edge（Chromium）—— backdrop-filter 真玻璃，动画走 GPU<br>' +
+        '· 后端：Python，直接调 adb / fastboot / scrcpy，不经过任何中间服务<br>' +
+        '· su 用绝对路径 /debug_ramdisk/su（旧版本失效的根因）<br>' +
+        '· 所有资源内嵌在 exe 里，装完不依赖外部环境' +
+      '</div>') +
+    card('免责声明',
+      '<div id="dlgText" style="max-height:none;font-size:12.5px;line-height:1.9;color:var(--txt2);' +
+      'white-space:pre-wrap">' + esc(DISCLAIMER) + '</div>');
   log('关于页已加载');
 }
 
-const DISCLAIMER = `【第一部分 · 这是什么】
+const DISCLAIMER = `【这是什么】
 
-本软件（RC 搞机工具箱）是给 DJI RC2 遥控器（型号 rc331，Android 11，SDK 30，
-高通 lahaina 平台）使用的第三方工具，作者：软糖布丁。
+RC 搞机工具箱是给 DJI 遥控器用的第三方电脑工具，作者：软糖布丁。
+跟大疆创新没有任何关系，不是官方软件，也没得到官方授权。
 
-它不是大疆（DJI）官方软件，也未获得大疆任何形式的授权、许可或认可。
-本软件与 DJI 公司没有任何关联，不是官方售后工具，也不代表大疆立场。
+它做的事：把 adb、fastboot 这些命令包成界面，让你能备份分区、刷写镜像、投屏点按、
+读写无人机参数、切换 A/B 启动槽。命令都是系统自带的，工具只是把参数拼对、把结果读回来。
 
-【第二部分 · 它具体会改什么】
 
-本软件通过 adb 与 root 权限直接读写系统底层参数，涉及范围包括：
+【有风险，请自己想清楚】
 
-  1. CPU
-     · 三个簇的上限频率（小核 cpu0-3 / 大核 cpu4-6 / 超大核 cpu7）
-     · 调度策略（powersave / schedutil / performance 等）
-     · 温控开关（thermal zone 的 mode）
-  2. GPU
-     · 频率档位（315 / 450 / 550 / 608 / 700 / 812 MHz）
-     · 调度模式
-  3. 内存与虚拟内存
-     · zram 压缩内存的大小与 swappiness
-     · 磁盘 swap 文件的创建、启用、关闭
-     · 内核内存管理参数（extra_free_kbytes、drop_caches）
-  4. 系统与 Magisk
-     · 系统属性（setprop）
-     · Magisk 模块的启用 / 停用 / 安装 / 卸载
-     · adb 的 root 权限开关
-  5. 存储与分区
-     · 分区镜像的读取备份（boot_a / boot_b / misc / dji_apk 等）
-     · Fastboot 模式下刷写分区、解锁 Bootloader
-  6. 显示与外观
-     · 开机动画（bootanimation.zip 的替换）
-     · 屏幕背光参数（只读监控，不会修改 pwmchip0）
+1. 刷写分区会动到设备。镜像大小不对、刷错槽、中途断电，都可能开不了机。
+   工具会做校验（大小必须等于分区、写完回读 sha256、不一致自动刷回备份），
+   但它挡不住所有情况。
+2. 改参数（尤其是飞行限制、地区、功率相关）可能违反当地法规，也可能让飞机失控。
+   写入前工具会读回参数名核对，仍然是你自己按下的按钮。
+3. 备份不是万能的。备份放在电脑上，电脑坏了、文件删了，就没了。
+4. 本工具不提供固件签名、不改官方固件包、不做解 BL 之外的破解手段。
 
-【第三部分 · 可能导致的后果（请逐条阅读）】
 
-  1. 设备过热、卡顿、应用闪退、自动重启
-     —— 把 CPU / GPU 频率调到最高并关闭温控后，机身温度可能超过 70℃
-  2. 系统无法启动（俗称「变砖」）
-     —— 刷错分区、刷入不匹配的镜像、Magisk 模块冲突都可能导致
-  3. 屏幕黑屏（有画面但背光不亮 / 完全无显示）
-     —— 误操作 pwmchip0 背光节点会导致，需要用急救脚本或重刷恢复
-  4. 数据永久丢失
-     —— 分区刷写错误、格式化、解锁 BL 都会清空数据，且多数不可恢复
-  5. 官方保修失效
-     —— 解锁 Bootloader、刷入第三方分区会让大疆官方拒绝保修
-  6. 无法回锁 Bootloader（重要）
-     —— DJI RC2 带大疆加密校验，回锁会让遥控器直接变砖，
-        只能通过官方渠道送修恢复。因此本工具**永久移除**了回锁功能。
+【作者不承担的责任】
 
-【第四部分 · 责任声明】
+因使用本工具造成的设备损坏、数据丢失、飞行事故、法规纠纷、保修失效，
+作者不承担责任。你按下按钮，就默认你接受这一点。
 
-作者（软糖布丁）不对以下任何情况承担责任：
-  · 数据丢失、文件损坏、系统崩溃
-  · 设备硬件损坏、变砖、黑屏、无法开机
-  · 保修失效、官方拒保、维修费用
-  · 因使用本工具导致的任何直接或间接损失
 
-本软件按「现状」提供，不附带任何明示或暗示的担保，
-包括但不限于适销性、特定用途适用性的担保。
+【关于数据】
 
-使用本软件完全出于你本人的自愿选择。
-请在操作前自行备份重要数据（照片、应用、分区镜像），
-并确认你理解每一步在做什么。
+工具在本机运行，不上传任何数据，不联网校验，不统计使用情况。
+唯一的联网动作是：你主动点「固件仓库 / 下载」时去第三方站点取文件，
+以及点链接时打开浏览器。
 
-【第五部分 · 绝对不要做的事】
 
-  · 不要 unexport pwmchip0
-    —— 那是屏幕背光控制，unexport 后会黑屏。急救：sh fix_screen.sh
-  · 不要在关闭 zram 后不重新开启
-    —— 内存会立刻耗尽，系统卡死
-  · 不要用 dd 一口气写入超过 1GB 的文件
-    —— 会挤爆 1.7GB 物理内存，触发 watchdog 重启
-  · 不要刷回 dji_apk 以外的数据分区
-    —— 会让系统显示「存储损坏」
-  · 不要在非原厂状态下回锁 Bootloader
-    —— DJI RC2 会直接变砖（本工具已移除该功能）
-  · 不要把 swappiness 设成超过 100
-    —— 内核上限就是 100，超了会报错或不生效
-  · 不要把 extra_free_kbytes 设成超过 32MB
-    —— 125MB 会直接 OOM
+【许可与致谢】
 
-【第六部分 · 使用建议】
+本项目以 MIT 许可开源。第三方组件：
+- ViGEmBus（虚拟手柄驱动）— BSD-3-Clause，Nefarius
+- 无人机参数表 — 来自 lmdegreeds/djiparam（MIT）
+- DJI USB 驱动 — 原样附带，未做修改
+- 固件包 — 只下载与校验 SHA256，不重签、不改包
 
-  · 第一次使用：先只读（看数据），不要改任何参数
-  · 改参数：一次只改一项，改完观察 5 分钟
-  · 刷分区前：先用「分区备份」把原镜像存到电脑
-  · 装模块前：确认模块是给 Android 11 / arm64 准备的
-  · 出问题时：先看「运行日志」，再用急救脚本
 
-【第七部分 · 同意】
-
-点「我已阅读并同意」表示：
-  · 你已完整阅读并理解上述全部内容
-  · 你知道这是一款有风险的「玩机工具」，不是官方软件
-  · 你自愿承担使用本软件带来的一切后果
-
-此同意只需一次，之后启动不再询问（可在「关于/免责」页重新查看）。
-如果你不同意，请点「不同意并退出」。`;
+如果这些你都能接受，再用。接受不了就关掉，没关系的。`;
 
 /* ================= 免责声明 ================= */
 async function showDisclaimer() {
@@ -1247,7 +1717,7 @@ async function showDisclaimer() {
       '<div class="modal">' +
         '<div class="modal-head">' +
           '<h2>使用前必读 · 免责声明</h2>' +
-          '<p>RC 搞机工具箱 v6.2 &nbsp;·&nbsp; 作者：软糖布丁</p>' +
+          '<p>RC 搞机工具箱 v6.27 &nbsp;·&nbsp; 作者：软糖布丁</p>' +
         '</div>' +
         '<div class="modal-body">' + esc(DISCLAIMER) + '</div>' +
         '<div class="modal-foot">' +
@@ -1277,7 +1747,8 @@ function bindWindow() {
   if (bm) bm.onclick = () => call('win_minimize');
   if (bx) bx.onclick = () => call('win_maximize');
   if (bc) bc.onclick = async () => {
-    if (confirm('确定退出 RC 搞机工具箱？')) await call('quit_app');
+    const okQuit = await askConfirm('退出 RC 搞机工具箱？正在跑的任务会中断。', { title: '退出', okText: '退出' });
+    if (okQuit) await call('quit_app');
   };
 
   // 拖动窗口：标题栏空白处按住拖动（Python 侧跟随鼠标移动真实窗口）
@@ -1339,7 +1810,8 @@ async function applyWallpaper() {
 
 async function pickWallpaper() {
   toast('正在打开文件选择…', 'info');
-  const r = await call('pick_wallpaper');
+  const _wp = await pickFile({ title:'选择壁纸图片', exts:'jpg,jpeg,png,webp,bmp,gif' });
+  const r = _wp ? await call('pick_wallpaper', _wp) : { ok:false };
   if (r && r.ok && r.url) {
     await applyWallpaper();
     toast('壁纸已更换', 'ok');
@@ -1396,11 +1868,20 @@ async function pollStatus() {
 
 /* ================= 启动 ================= */
 async function boot() {
+  try {
+    if (new URLSearchParams(location.search).get('shot') === '1') {
+      document.documentElement.classList.add('shot');
+    }
+  } catch (e) {}
   buildSidebar();
   bindWindow();
   bindBtnRipple();
   const _q = new URLSearchParams(location.search).get('page');
 
+  const _tab = new URLSearchParams(location.search).get('tab');
+  if (_q === 'dji' && _tab && ['conn', 'quick', 'full'].includes(_tab)) {
+    djiTab = _tab;
+  }
   go(_q && PAGES.some(p => p.id === _q) ? _q : 'overview');
   const _sc = parseInt(new URLSearchParams(location.search).get('scroll') || '0', 10);
   if (_sc) setTimeout(() => {
@@ -1419,7 +1900,7 @@ async function boot() {
     const ok = await showDisclaimer();
     if (!ok) return;
   }
-  log('欢迎使用 RC 搞机工具箱 v6.2', 'hdr');
+  log('欢迎使用 RC 搞机工具箱 v6.27', 'hdr');
   log('作者：软糖布丁', 'dim');
 }
 
@@ -1517,7 +1998,7 @@ async function rootPick() {
 }
 
 async function rootFlash() {
-  if (!confirm('把补丁镜像刷进 boot 分区？\n\n刷完必须重启，中途别断电。')) return;
+  if (!await askConfirm('把补丁镜像刷进 boot 分区？\n\n刷完必须重启，中途别断电。')) return;
   rootLog('正在刷入…');
   const r = await call('root_flash_patched');
   if (r && r.ok) {
@@ -1533,7 +2014,7 @@ async function rootFlash() {
 }
 
 async function rootRestoreNow() {
-  if (!confirm('把最近一次备份的 boot 镜像刷回去？\n\n用于刷 Root 失败后恢复。')) return;
+  if (!await askConfirm('把最近一次备份的 boot 镜像刷回去？\n\n用于刷 Root 失败后恢复。')) return;
   rootLog('正在恢复备份…');
   const r = await call('root_restore');
   if (r && r.ok) {
@@ -1693,7 +2174,7 @@ async function adbFlashNow() {
   const part = sel && sel.value;
   if (!part) { toast('请选择目标分区', 'err'); return; }
   if (!flashImg) { toast('请先选择镜像', 'err'); return; }
-  if (!confirm('用 ADB 直刷写 ' + part + ' ？\n\n会先自动备份原分区，写入后回读校验；不一致会自动刷回。\n镜像：' + flashImg)) return;
+  if (!await askConfirm('用 ADB 直刷写 ' + part + ' ？\n\n会先自动备份原分区，写入后回读校验；不一致会自动刷回。\n镜像：' + flashImg)) return;
   log('===== ADB 直刷 ' + part + ' =====', 'hdr');
   toast('正在刷写，请勿拔线…');
   const r = await call('flash_partition_adb', part, flashImg);
@@ -1852,10 +2333,14 @@ async function renderPad(wrap) {
   wrap.innerHTML =
     pageHead('虚拟手柄', '把遥控器摇杆变成电脑上的 Xbox 360 手柄（ViGEm）') +
     card('状态', '<div id="padStat" class="sub">正在检测…</div>' +
+      '<div class="sub" id="padLat" style="margin-top:8px">延迟：—</div>' +
+      '<div class="term-tabs" style="margin-top:10px" id="padPresets"></div>' +
       '<div class="btn-row" style="margin-top:10px">' +
-      '<button class="btn blue" onclick="padStart()">开始</button>' +
+      '<button class="btn blue" onclick="padStart()">开始（USB）</button>' +
+      '<button class="btn" onclick="padStartNoUsb()">开始（不用 USB）</button>' +
       '<button class="btn ghost" onclick="padStop()">停止</button>' +
       '</div>') +
+    padTuneCard() +
     card('实时轴值', '<div id="padAxes" class="sub">—</div>' +
       '<div class="sub" style="margin-top:8px">值域 0~2047，中点 1024。左摇杆 ← ax[3]/ax[2]，右摇杆 ← ax[0]/ax[1]。</div>') +
     card('怎么用', '<div class="sub">' +
@@ -1879,6 +2364,21 @@ async function padRefresh() {
       ' · 连接 ' + esc(d.peer || '无') + ' · 速率 ' + (d.hz || 0) + ' Hz' +
       ' · 样本 ' + (d.count || 0) + (d.err ? '<br><span style="color:#ff453a">' + esc(d.err) + '</span>' : '');
   }
+  const latEl = document.getElementById('padLat');
+  if (latEl && d && d.ok) {
+    const src = d.hz ? (1000 / d.hz) : 0;
+    latEl.innerHTML = '延迟：本工具补帧 <b>' + (d.lat_ms || 0) + ' ms</b>' +
+      (src ? ' · 摇杆源 ' + d.hz + ' Hz（约 ' + Math.round(src) + ' ms 一拍）' : '') +
+      ' · 档位 ' + (d.preset || 'mid');
+  }
+  const preEl = document.getElementById('padPresets');
+  if (preEl && d && d.presets && !preEl.dataset.done) {
+    preEl.dataset.done = '1';
+    preEl.innerHTML = d.presets.map(q =>
+      '<button class="term-tab' + (q.id === d.preset ? ' on' : '') + '" data-p="' + q.id + '"' +
+      ' onclick="padPreset(this.dataset.p)">' + q.id.toUpperCase() + ' · ' + q.desc + '</button>'
+    ).join('');
+  }
   const a = document.getElementById('padAxes');
   if (a && d && d.axes) {
     a.innerHTML = ['LV', 'LH', 'RV', 'RH', 'P1', 'P2'].map((k, i) =>
@@ -1897,8 +2397,881 @@ async function padStart() {
   padRefresh();
 }
 
+async function padPreset(id) {
+  const r = await call('pad_set_preset', id);
+  if (r && r.ok) toast('已切到 ' + id.toUpperCase() + ' 档');
+  document.querySelectorAll('#padPresets .term-tab').forEach(b => {
+    b.classList.toggle('on', b.dataset.p === id);
+  });
+  padRefresh();
+}
+
 async function padStop() {
   const r = await call('pad_stop');
   toast(r && r.ok ? '已停止' : '停止失败');
   padRefresh();
+}
+
+
+async function adbdRootRefresh() {
+  const st = await call('adbd_root_status');
+  const box = document.getElementById('adbdRootBox');
+  if (!box) return;
+  if (!st || !st.ok) { box.innerHTML = '<span style="color:#ff453a">' + esc((st && st.why) || '查询失败') + '</span>'; return; }
+  box.innerHTML = 'uid <b>' + esc(st.uid || '-') + '</b> · adbd-root ' +
+    (st.adbd_root ? '<b style="color:#30d158">运行中</b>' : '未运行') +
+    ' · service.adb.root <b>' + esc(st.adb_root_prop || '-') + '</b>' +
+    ' · su ' + (st.has_su ? '有' : '<span style="color:#ff453a">无</span>') +
+    ' · 载荷 ' + (st.payload ? '就绪' : '<span style="color:#ff453a">缺失</span>');
+}
+
+async function adbdRootGo(on) {
+  const box = document.getElementById('adbdRootBox');
+  if (box) box.textContent = on ? '正在启动 adbd-root…' : '正在恢复普通 adbd…';
+  const r = on ? await call('adbd_root_enable') : await call('adbd_root_disable');
+  if (r && r.ok) toast(on ? '已开启，重连后 adb 即 root' : '已恢复普通 adbd');
+  else toast((r && (r.msg || r.err)) || '操作失败');
+  if (on && r && r.check && box) box.innerHTML = '<pre style="white-space:pre-wrap">' + esc(r.check) + '</pre>';
+  setTimeout(adbdRootRefresh, 1200);
+}
+
+
+/* 调参 / 固件页 */
+async function renderTune(wrap) {
+  wrap.innerHTML =
+    pageHead('调参 / 固件', '遥控器参数读写 + 机型与固件信息') +
+    '<div id="tuneBox"></div>' +
+    '<div id="fwBox"></div>';
+  await tuneRefresh();
+  await fwRefresh();
+  log('调参页已加载');
+}
+
+async function tuneRefresh() {
+  const box = document.getElementById('tuneBox');
+  if (!box) return;
+  box.innerHTML = card('遥控器调参', '<div class="empty">读取中…</div>');
+  const r = await call('rc_tune_status');
+  if (!r || !r.ok) {
+    box.innerHTML = card('遥控器调参',
+      '<div class="tip red">' + esc((r && r.why) || '读取失败') + '</div>' +
+      '<div class="btn-row"><button class="btn" onclick="tuneRefresh()">刷新</button></div>');
+    return;
+  }
+  let rows = '';
+  for (const it of r.items) {
+    const v = (it.value === null || it.value === undefined) ? '-' : it.value;
+    rows += '<tr><td>' + esc(it.desc) + '<div class="sub">' + esc(it.key) + '</div></td>' +
+      '<td class="mono">' + esc(String(v)) + '</td>' +
+      '<td>' + (it.range ? esc(it.range[0] + ' ~ ' + it.range[1]) : '-') + '</td>' +
+      '<td>' + (it.has_orig ? '<span class="pill green">已记录原值</span>' : '<span class="pill">未记录</span>') + '</td>' +
+      '<td><button class="btn ghost" onclick="tuneEdit(\'' + esc(it.key) + '\',' + JSON.stringify(v) + ',\'' +
+        esc(it.desc || it.key) + '\',' + JSON.stringify(it.range || null) + ')">修改</button></td></tr>';
+  }
+  box.innerHTML = card('遥控器调参',
+    '<table class="tbl"><thead><tr><th>参数</th><th>当前值</th><th>范围</th><th>原值</th><th></th></tr></thead><tbody>' +
+    rows + '</tbody></table>' +
+    '<div class="btn-row">' +
+    '<button class="btn" onclick="tuneRefresh()">刷新</button>' +
+    '<button class="btn orange" onclick="tuneRestore()">全部还原</button>' +
+    '</div>' +
+    '<div class="sub">所有写操作都会先把原值记到 out/rctune/orig.json，可以一键还原。</div>');
+}
+
+async function tuneEdit(key, cur, desc, rng) {
+  const isNum = cur !== '-' && cur !== null && cur !== undefined && isFinite(Number(cur));
+  const v = await askValue({
+    title: '修改 ' + (desc || key),
+    kicker: '遥控器参数',
+    message: '参数键：' + key + (rng ? '\n范围：' + rng[0] + ' ~ ' + rng[1] : ''),
+    label: desc || key,
+    value: isNum ? cur : (cur === '-' ? '' : cur),
+    min: rng ? rng[0] : null,
+    max: rng ? rng[1] : null,
+    integer: isNum,
+    numeric: isNum,
+    hint: '原值会自动记到 out/rctune/orig.json，改坏了可以点「全部还原」。'
+  });
+  if (v === null) return;
+  const r = await call('rc_tune_set', key, v);
+  if (r && r.ok) toast('已修改：' + key + ' = ' + r.after);
+  else toast((r && (r.why || r.out)) || '修改失败');
+  setTimeout(tuneRefresh, 600);
+}
+
+async function tuneRestore() {
+  const r = await call('rc_tune_restore');
+  if (r && r.ok) toast('已还原全部参数');
+  else toast((r && r.why) || '还原失败');
+  setTimeout(tuneRefresh, 600);
+}
+
+async function fwRefresh() {
+  const box = document.getElementById('fwBox');
+  if (!box) return;
+  const r = await call('fw_info');
+  if (!r || !r.ok) {
+    box.innerHTML = card('机型与固件',
+      '<div class="tip red">' + esc((r && r.why) || '读取失败') + '</div>');
+    return;
+  }
+  const kv = (k, v) => '<tr><td>' + esc(k) + '</td><td class="mono">' + esc(v || '-') + '</td></tr>';
+  box.innerHTML = card('机型与固件',
+    '<table class="tbl"><tbody>' +
+    kv('机型', r.model) + kv('设备代号', r.device) + kv('平台', r.platform) +
+    kv('Android', r.android) + kv('固件版本', r.firmware) +
+    kv('安全补丁', r.security_patch) + kv('槽位', r.slot) +
+    kv('校验状态', r.verifiedboot) + kv('BL 锁', r.flash_locked) +
+    '</tbody></table>' +
+    '<div class="btn-row">' +
+    '<button class="btn blue" onclick="openDji()">打开官方固件下载页</button>' +
+    '<button class="btn" onclick="fwPick()">校验本地固件包</button>' +
+    '<button class="btn ghost" onclick="fwRefresh()">刷新</button>' +
+    '</div>' +
+    '<div id="fwLocal" class="sub"></div>' +
+    '<div class="tip">' + esc(r.note) + '</div>');
+}
+
+async function openDji() {
+  const r = await call('fw_info');
+  const u = (r && r.official_page) || 'https://www.dji.com/cn/downloads';
+  await call('open_url', u);
+  toast('已用浏览器打开官方页面');
+}
+
+async function fwPick() {
+  const el = document.getElementById('fwLocal');
+  if (el) el.textContent = '校验中…';
+  const _fp = await pickFile({ title:'选择固件包', exts:'zip,bin,img' });
+  const r = _fp ? await call('pick_firmware', _fp) : { ok:false };
+  if (!r || !r.ok) {
+    if (el) el.textContent = (r && r.why) || '校验失败';
+    return;
+  }
+  if (el) el.textContent = '类型：' + r.kind + ' · 大小：' + kbHuman(r.size / 1024) + ' · sha256：' + r.sha256.slice(0, 32) + '…';
+}
+
+
+
+function padTuneCard() {
+  const sl = (id, label, min, max, step, val, hint) =>
+    '<div style="margin:10px 0">' +
+    '<div class="sub" style="display:flex;justify-content:space-between">' +
+    '<span>' + label + '</span><b id="' + id + 'Val">' + val + '</b></div>' +
+    '<input class="slider" type="range" id="' + id + '" min="' + min + '" max="' + max +
+    '" step="' + step + '" value="' + val + '" oninput="padTuneSync()" style="width:100%">' +
+    '<div class="sub">' + hint + '</div></div>';
+  return card('穿越机（FPV）调参',
+    sl('tuneDz', '死区', 0, 0.2, 0.005, 0.02, '摇杆离中点不到这个比例就当作回中，0.02~0.05 适合多数摇杆') +
+    sl('tuneEx', '曲线 EXP', -1, 1, 0.05, 0, '越大中点越软、两端越陡；0 是线性，0.3~0.5 接近飞手手感') +
+    sl('tuneThr', '油门限位', 0.3, 1, 0.05, 1, '右摇杆纵向最大行程，限到 0.6 就是 60% 油门') +
+    '<div class="btn-row">' +
+    '<button class="btn blue" onclick="padTuneApply()">应用调参</button>' +
+    '<button class="btn orange" onclick="padSelfTest()">一键自检</button>' +
+    '</div><div id="padTuneOut" class="sub" style="margin-top:8px"></div>');
+}
+
+function padTuneSync() {
+  const d = document.getElementById('tuneDz'), e = document.getElementById('tuneEx'), t = document.getElementById('tuneThr');
+  if (d) document.getElementById('tuneDzVal').textContent = Number(d.value).toFixed(3);
+  if (e) document.getElementById('tuneExVal').textContent = Number(e.value).toFixed(2);
+  if (t) document.getElementById('tuneThrVal').textContent = Number(t.value).toFixed(2);
+}
+
+async function padTuneApply() {
+  const dz = Number(document.getElementById('tuneDz').value);
+  const ex = Number(document.getElementById('tuneEx').value);
+  const thr = Number(document.getElementById('tuneThr').value);
+  const r = await call('pad_set_tuning', dz, ex, thr);
+  const out = document.getElementById('padTuneOut');
+  if (out) out.textContent = r && r.ok
+    ? '已生效：死区 ' + r.tuning.dz.toFixed(3) + ' · 曲线 ' + r.tuning.ex.toFixed(2) + ' · 油门限位 ' + r.tuning.thr.toFixed(2)
+    : '应用失败：' + ((r && r.why) || '未知');
+}
+
+async function padSelfTest() {
+  const out = document.getElementById('padTuneOut');
+  if (out) out.textContent = '自检中…';
+  const r = await call('pad_selftest');
+  if (!out) return;
+  if (!r || !r.ok) { out.textContent = '自检失败'; return; }
+  out.innerHTML = r.items.map(i =>
+    '<div>' + (i.ok ? '✅' : '⚠️') + ' ' + esc(i.item) + '：' + esc(i.detail) + '</div>').join('') +
+    '<div style="margin-top:6px">' + (r.pass ? '<b style="color:#30d158">全部通过</b>' : '<b style="color:#ff9f0a">有项目未通过，见上面</b>') + '</div>';
+}
+
+
+
+/* ============ 固件仓库 ============ */
+let fwBrand = 'DJI', fwModel = '', fwVer = '', fwCat = '', fwTimer = null;
+let fwOnlyRc = false;   // false = 机型列表里既列飞机也列遥控器
+
+async function renderFw(wrap) {
+  wrap.innerHTML =
+    pageHead('固件仓库', '全机型原始固件 · 一键预览与下载（第三方归档源，非大疆官方）') +
+    card('选择机型',
+      '<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">' +
+      '<select class="sel" id="fwBrand" onchange="fwLoadModels()"><option value="DJI">大疆 DJI</option><option value="Autel">道通 Autel</option></select>' +
+      '<button class="btn ghost" id="fwRcBtn" onclick="fwToggleRc()">只看遥控器</button>' +
+      '<select class="sel" id="fwModel" onchange="fwLoadVersions()" style="min-width:320px"><option>读取中…</option></select>' +
+      '<select class="sel" id="fwVer" onchange="fwLoadCats()" style="min-width:150px"><option>版本</option></select>' +
+      '<select class="sel" id="fwCat" onchange="fwPreview()" style="min-width:130px"><option>类别</option></select>' +
+      '<button class="btn" onclick="fwLoadModels(true)">刷新目录</button>' +
+      '</div><div class="sub" style="margin-top:8px">遥控器机型排在前面；目录缓存 12 小时，点「刷新目录」强制重取。</div>') +
+    '<div id="fwPrev"></div>' +
+    '<div id="fwDl"></div>';
+  const st = await call('fwrepo_state');
+  await fwLoadModels();
+}
+
+async function fwLoadModels(force) {
+  fwBrand = (document.getElementById('fwBrand') || {}).value || 'DJI';
+  const sel = document.getElementById('fwModel');
+  if (sel) sel.innerHTML = '<option>读取中…</option>';
+  const r = await call('fwrepo_models', fwBrand, fwOnlyRc);
+  if (!r || !r.ok) { if (sel) sel.innerHTML = '<option>失败：' + esc((r && (r.why || r.msg)) || '') + '</option>'; return; }
+  const items = r.items || [];
+  if (sel) sel.innerHTML = items.map(i =>
+    '<option value="' + esc(i.code) + '">' + esc(i.cn) + '（' + i.versions + ' 个版本）</option>').join('');
+  fwModel = items.length ? items[0].code : '';
+  await fwLoadVersions();
+}
+
+async function fwLoadVersions() {
+  fwModel = (document.getElementById('fwModel') || {}).value || '';
+  const sel = document.getElementById('fwVer');
+  if (!fwModel) return;
+  if (sel) sel.innerHTML = '<option>读取中…</option>';
+  const r = await call('fwrepo_versions', fwModel, fwBrand);
+  const items = (r && r.items) || [];
+  if (sel) sel.innerHTML = items.map(v => '<option value="' + esc(v) + '">' + esc(v) + '</option>').join('');
+  fwVer = items.length ? items[0] : '';
+  await fwLoadCats();
+}
+
+async function fwLoadCats() {
+  fwVer = (document.getElementById('fwVer') || {}).value || '';
+  const sel = document.getElementById('fwCat');
+  if (!fwVer) return;
+  const r = await call('fwrepo_cats', fwModel, fwVer, fwBrand);
+  const items = (r && r.items) || [];
+  if (sel) sel.innerHTML = items.map(c => '<option value="' + esc(c) + '">' + esc(c) + '</option>').join('');
+  fwCat = items.length ? items[0] : '';
+  await fwPreview();
+}
+
+async function fwPreview() {
+  fwCat = (document.getElementById('fwCat') || {}).value || '';
+  const box = document.getElementById('fwPrev');
+  if (!box) return;
+  box.innerHTML = card('固件信息', '<div class="sub">读取中…</div>');
+  const r = await call('fwrepo_preview', fwModel, fwVer, fwCat, fwBrand);
+  if (!r || !r.ok) {
+    box.innerHTML = card('固件信息', '<div class="tip red">' + esc((r && (r.why || r.msg)) || '预览失败') + '</div>');
+    return;
+  }
+  const kv = (k, v) => '<tr><td>' + esc(k) + '</td><td class="mono">' + esc(v || '-') + '</td></tr>';
+  box.innerHTML = card('固件信息',
+    '<table class="tbl"><tbody>' +
+    kv('机型', r.cn + '（' + r.code + '）') + kv('版本', r.ver) + kv('类别', r.category) +
+    kv('Anti-Rollback', r.anti_rollback || '未知') +
+    kv('SHA256', r.sha256) +
+    '</tbody></table>' +
+    (r.notes ? '<div class="sub" style="margin-top:8px">更新说明：' + esc(r.notes) + '</div>' : '') +
+    '<div class="btn-row">' +
+    '<button class="btn blue" onclick="fwDownload()">下载这个版本</button>' +
+    '<button class="btn ghost" onclick="fwOpenDir()">打开下载目录</button>' +
+    '<button class="btn orange" onclick="fwPush()">推送到遥控器</button>' +
+    '</div>' +
+    '<div class="tip">第三方归档源，不是大疆官方发布；能否被你的机型接受取决于机型的安全校验（Anti-Rollback / 签名）。本工具只负责把文件下好并校验 SHA256。</div>');
+  fwStartPoll();
+}
+
+async function fwDownload() {
+  const r = await call('fwrepo_download', fwModel, fwVer, fwCat, fwBrand);
+  const box = document.getElementById('fwDl');
+  if (box) box.innerHTML = card('下载', '<div class="sub">' +
+    (r && r.ok ? '已开始，保存到：' + esc(r.dest) : '失败：' + esc((r && (r.why || r.msg)) || '')) + '</div>');
+  fwStartPoll();
+}
+
+function fwStartPoll() {
+  if (fwTimer) return;
+  fwTimer = setInterval(fwPoll, 700);
+  fwPoll();
+}
+
+async function fwPoll() {
+  if (curPage !== 'fw') { clearInterval(fwTimer); fwTimer = null; return; }
+  const r = await call('fwrepo_state');
+  const box = document.getElementById('fwDl');
+  if (!box || !r) return;
+  if (!r.running && !r.done) return;
+  const pct = r.total ? Math.min(100, (r.done * 100 / r.total)) : 0;
+  const mb = (r.done / 1048576).toFixed(1), tm = (r.total / 1048576).toFixed(0);
+  box.innerHTML = card('下载',
+    '<div class="sub">' + esc(r.code) + ' ' + esc(r.ver) +
+    ' · ' + (r.running ? '下载中' : (r.err ? '已停止' : '完成')) +
+    ' · ' + mb + ' MB' + (r.total ? ' / ' + tm + ' MB' : '') +
+    (r.speed ? ' · ' + r.speed + ' MB/s' : '') + '</div>' +
+    '<div style="height:10px;border-radius:6px;background:rgba(255,255,255,.08);margin:10px 0;overflow:hidden">' +
+    '<div style="height:100%;width:' + pct + '%;background:linear-gradient(90deg,#0a84ff,#30d158)"></div></div>' +
+    (r.path ? '<div class="sub mono">' + esc(r.path) + '</div>' : '') +
+    (r.err ? '<div class="tip red">' + esc(r.err) + '</div>' : '') +
+    '<div class="btn-row">' +
+    (r.running ? '<button class="btn orange" onclick="fwCancel()">取消下载</button>' : '') +
+    '<button class="btn ghost" onclick="fwOpenDir()">打开下载目录</button>' +
+    '</div>');
+  if (!r.running) { clearInterval(fwTimer); fwTimer = null; }
+}
+
+async function fwCancel() {
+  await call('fwrepo_cancel');
+  setTimeout(fwPoll, 400);
+}
+
+async function fwOpenDir() {
+  await call('fwrepo_open_dir', fwModel || '');
+}
+
+
+
+async function fwPush() {
+  const d = await call('fwrepo_state');
+  const path = (d && d.path) || '';
+  if (!path) { toast('先下载一个固件，再推送'); return; }
+  if (!await askConfirm('把 ' + path.split('\\').pop() + ' 推送到遥控器内部存储？\n（推完还要在遥控器里走本地升级，DJI 固件必须由机型自己校验签名）')) return;
+  toast('正在推送，大文件会慢…');
+  const r = await call('fwrepo_push', path, fwModel || '');
+  toast(r && r.ok ? '已推送：' + r.remote + '（' + (r.size / 1048576).toFixed(0) + ' MB）'
+                  : ((r && (r.msg || r.why)) || '推送失败'));
+}
+
+
+
+/* ============ 无人机调参（纯电脑：USB 直连飞机） ============ */
+let djiTab = 'conn';
+const DJI_TABS = [
+  { id: 'conn',  name: '① 连接飞机',        ico: '🔌' },
+  { id: 'quick', name: '② 简易调参（开关）', ico: '🎚' },
+  { id: 'full',  name: '③ 全部参数（专业）', ico: '🎛' },
+];
+
+async function renderDji(wrap) {
+  wrap.innerHTML =
+    pageHead('无人机调参',
+      '纯电脑直连飞机：USB 线把飞机插到电脑上就能读写飞控参数——不需要遥控器，也不需要在遥控器上装任何 App') +
+    '<div class="btn-row" id="djiTabs" style="margin-bottom:14px">' +
+      DJI_TABS.map((t, i) => '<button id="djiTab' + i + '" class="btn ' +
+        (t.id === djiTab ? 'blue' : 'ghost') + '" onclick="djiGoTab(\'' + t.id + '\')">' +
+        t.ico + ' ' + esc(t.name) + '</button>').join('') +
+    '</div>' +
+    '<div id="djiBody"></div>';
+  await djiGoTab(djiTab);
+}
+
+async function djiGoTab(tab) {
+  djiTab = tab;
+  DJI_TABS.forEach((t, i) => {
+    const b = document.getElementById('djiTab' + i);
+    if (b) b.className = 'btn ' + (t.id === tab ? 'blue' : 'ghost');
+  });
+  const body = document.getElementById('djiBody');
+  if (!body) return;
+  body.innerHTML = '';
+  if (tab === 'conn') await renderDjiConn(body);
+  else if (tab === 'quick') await renderQuick(body);
+  else await renderFc(body);
+}
+
+async function renderDjiConn(body) {
+  body.innerHTML =
+    card('① 连接飞机（USB 直连，纯电脑）', '<div id="fcStat" class="sub">正在检测…</div>' +
+      '<div class="btn-row" style="margin-top:10px">' +
+      '<button class="btn blue" onclick="fcAutoConnect()">一键连接（USB 直连飞机优先）</button>' +
+      '<button class="btn" onclick="fcPortsScan()">扫描串口</button>' +
+      '<button class="btn ghost" onclick="fcDisconnect()">断开</button>' +
+      '<button class="btn ghost" onclick="fcStatus()">刷新</button>' +
+      '</div>' +
+      '<div class="tip info" style="margin-top:12px">怎么接：<br>' +
+      '1. 飞机正常开机，用数据线把 <b>飞机</b> 直接插到电脑（不要插遥控器）；<br>' +
+      '2. DJI 的 USB 驱动（本工具安装包已内置，装完即生效）；<br>' +
+      '3. 点「一键连接」——程序自动找 VID 2CA3 的 DJI 串口并握手（读表属性 0xE0）；<br>' +
+      '4. 握手成功后去「② 简易调参」点开关，或去「③ 全部参数」逐条读写。</div>') +
+    fcUsbCard() +
+    card('备用路径：在遥控器本体上跑 DjiParam（不需要电脑）', '<div id="djiStat" class="sub">正在检测…</div>' +
+      '<div class="btn-row" style="margin-top:10px">' +
+      '<button class="btn" onclick="djiInstall()">一键安装到遥控器</button>' +
+      '<button class="btn" onclick="djiLaunch()">在遥控器上打开</button>' +
+      '<button class="btn ghost" onclick="djiStop()">关闭</button>' +
+      '<button class="btn ghost" onclick="djiRefresh()">刷新</button>' +
+      '</div>' +
+      '<div class="sub" style="margin-top:8px">这是备用方案：把调参 App 装进遥控器自己跑。'
+      + '主路径还是上面的「纯电脑 USB 直连」——不用遥控器。</div>') +
+    card('支持的机型与参数条数', '<div id="djiModels" class="sub">读取中…</div>' +
+      '<div class="sub" style="margin-top:8px">参数表来自 App 自带 assets；机型对不上时 App 会走通用表（952 条）。</div>') +
+    card('怎么用 / 风险', '<div class="sub">' +
+      '· 读写飞控参数有风险：可能触发限飞、自检失败或影响保修。<br>' +
+      '· 参数表与协议移植自开源项目 lmdegreeds/djiparam（MIT），不是大疆官方工具。<br>' +
+      '· 所有写入都带三重保护：写前核对飞机回报的参数名（不一致直接拒写）、原值自动备份、写完回读。<br>' +
+      '<span style="color:#ff9f0a">⚠️ 请在不起飞、桨叶拆掉的情况下先熟悉。</span>' +
+      '</div>');
+  await fcStatus();
+  await djiRefresh();
+}
+
+async function djiRefresh() {
+  const el = document.getElementById('djiStat');
+  const d = await call('dji_param_status');
+  if (el) {
+    if (!d || !d.ok) el.innerHTML = '<span style="color:#ff453a">' + esc((d && d.why) || '查询失败') + '</span>';
+    else {
+      el.innerHTML =
+        '连接：<b>' + (d.connected ? '已连上遥控器' : '未连接') + '</b>' +
+        ' · 已安装：<b>' + (d.installed ? '是（v' + esc(d.ver || '?') + '）' : '否') + '</b>' +
+        ' · 内置包：' + esc(d.apk || '缺失') + (d.apk_size ? '（' + (d.apk_size / 1024).toFixed(0) + ' KB）' : '') +
+        (d.why ? '<br><span style="color:#ff9f0a">' + esc(d.why) + '</span>' : '');
+    }
+  }
+  const inf = await call('dji_param_info');
+  const mEl = document.getElementById('djiModels');
+  if (mEl && inf && inf.ok && inf.models) {
+    const keys = Object.keys(inf.models).filter(k => k !== '_err');
+    const order = ['通用'].concat(keys.filter(k => k !== '通用').sort());
+    mEl.innerHTML = order.map(k =>
+      '<span class="pill" style="margin:2px 6px 2px 0">' + esc(k === '通用' ? '通用' : k) +
+      ' · ' + inf.models[k] + '</span>').join('') +
+      '<div style="margin-top:8px">SHA256：<span class="mono">' + esc((inf.sha256 || '').slice(0, 32)) + '…</span></div>';
+  } else if (mEl) {
+    mEl.textContent = (inf && inf.why) || '读取失败';
+  }
+}
+
+async function djiInstall() {
+  toast('正在装到遥控器…');
+  const r = await call('dji_param_install');
+  toast((r && (r.msg || r.why)) || '失败');
+  await djiRefresh();
+}
+
+async function djiLaunch() {
+  const r = await call('dji_param_launch');
+  toast((r && (r.msg || r.why)) || '失败');
+}
+
+async function djiStop() {
+  const r = await call('dji_param_stop');
+  toast((r && (r.msg || r.why)) || '失败');
+}
+
+
+
+/* ============ 电脑端飞控调参（PC 直连遥控器 DUML 回环口） ============ */
+let fcCat = '';
+
+async function renderFc(wrap) {
+  wrap.innerHTML =
+    pageHead('全部飞控参数（专业）', '逐条搜索、读取、写入飞控参数——同样是 USB 直连飞机，纯电脑，不依赖遥控器') +
+    card('连接', '<div id="fcStat" class="sub">正在检测…</div>' +
+      '<div class="btn-row" style="margin-top:10px">' +
+      '<button class="btn blue" onclick="fcAutoConnect()">一键连接（USB 直连飞机优先）</button>' +
+      '<button class="btn ghost" onclick="fcDisconnect()">断开</button>' +
+      '<button class="btn" onclick="fcRestore()">还原改过的参数</button>' +
+      '<button class="btn ghost" onclick="fcStatus()">刷新</button>' +
+      '</div>') +
+    fcUsbCard() +
+    card('筛选', '<div class="btn-row"><input id="fcKw" class="inp" placeholder="按名字搜索，例如 gps / imu / rth" style="min-width:320px">' +
+      '<select id="fcCatSel" class="sel" onchange="fcSetCat(this.value)" style="min-width:260px"></select>' +
+      '<button class="btn" onclick="fcLoad()">查询</button>' +
+      '<button class="btn ghost" onclick="fcReadVisible()">读取当前列表</button></div>' +
+      '<div class="sub" style="margin-top:8px" id="fcMeta"></div>') +
+    card('参数', '<div id="fcList" class="sub">还没有查询。先「连接」，再点「查询」。</div>') +
+    card('怎么用 / 风险', '<div class="sub">' +
+      '1. 遥控器 USB 连电脑、允许调试，遥控器正常开机并连上无人机（对频完成）；<br>' +
+      '2. 点「连接」：执行 <code>adb forward tcp:40007/40008</code> 并读一次表属性（0xE0）确认链路；<br>' +
+      '3. 搜索/选分类 →「查询」列出参数，点某行的「读」看当前值，点「改」写入新值；<br>' +
+      '4. 写入前程序会先向飞控核对这个索引上的参数名字，名字对不上就拒绝写（防串参）；' +
+      '每次写入都会把原值记到 <span class="mono">out/fcparam/orig.json</span>，可一键还原。<br>' +
+      '<span style="color:#ff9f0a">⚠️ 读写飞控参数有风险：可能触发限飞、自检失败或影响保修。协议移植自开源项目 lmdegreeds/djiparam（MIT）。改之前先记原值。</span>' +
+      '</div>');
+  await fcStatus();
+}
+
+async function fcStatus() {
+  const el = document.getElementById('fcStat');
+  const d = await call('fc_status');
+  if (!el) return;
+  if (!d || !d.ok) { el.innerHTML = '<span style="color:#ff453a">' + esc((d && d.why) || '查询失败') + '</span>'; return; }
+  el.innerHTML =
+    '飞机链路：<b>' + (d.link === 'usb' ? 'USB 直连（纯电脑）' :
+        (d.link === 'rc' ? '经遥控器' : '未连接')) + '</b>' +
+    (d.port ? ' · 串口 ' + esc(d.port) : '') +
+    ' · 遥控器：<b>' + (d.rc_connected ? '已连上' : '未连（不影响 USB 直连）') + '</b>' +
+    (d.replies !== undefined ? ' · 已收包 ' + d.replies : '') +
+    '<br>参数表：<b>' + ((d.table && d.table.count) || 0) + ' 条</b>' +
+    ((d.table && d.table.version) ? '（' + esc(d.table.version) + '）' : '') +
+    (d.err ? '<br><span style="color:#ff9f0a">' + esc(d.err) + '</span>' : '');
+  const cs = await call('fc_categories');
+  const sel = document.getElementById('fcCatSel');
+  if (sel && cs && cs.ok) {
+    sel.innerHTML = '<option value="">全部类别（' + cs.total + ' 条）</option>' +
+      cs.items.map(i => '<option value="' + esc(i.cat) + '"' + (i.cat === fcCat ? ' selected' : '') + '>' +
+        esc(i.cn || i.cat) + '（' + i.n + '）</option>').join('');
+  }
+  const meta = document.getElementById('fcMeta');
+  if (meta && cs && cs.ok && cs.meta) meta.textContent = '参数表来源：' + cs.meta.src + ' · 版本 ' + (cs.meta.version || '?');
+}
+
+function fcSetCat(v) { fcCat = v; fcLoad(); }
+function fcSetVal(t, i, ty, val, nm) {
+  document.getElementById('fcv_' + t + '_' + i).textContent = val === null ? '读不到' : val;
+}
+async function fcReadOne(t, i, ty, nm) {
+  document.getElementById('fcv_' + t + '_' + i).textContent = '读取中…';
+  const r = await call('fc_read', t, i, ty);
+  fcSetVal(t, i, ty, r && r.ok ? r.value : null, nm);
+  if (!r || !r.ok) toast('读取失败：' + ((r && r.why) || '未知'));
+}
+async function fcWriteOne(t, i, ty, nm, mn, mx) {
+  const cell = document.getElementById('fcv_' + t + '_' + i);
+  const cur = cell ? cell.textContent : '—';
+  const isFloat = /F32|F64|DOUBLE|FLOAT/i.test(String(ty));
+  const curNum = (cur === '—' || cur === '读不到' || cur === '读取中…') ? '' : cur;
+  const v = await askValue({
+    title: '写入「' + nm + '」',
+    kicker: '飞控参数 · 索引 ' + i + ' · ' + ty,
+    message: '参数表里声明范围 ' + mn + ' ~ ' + mx + '，当前显示值 ' + cur + '。'
+      + '\n写入前会再读一次板子上的名字核对，名字不一致就直接拒绝。',
+    label: nm,
+    value: curNum,
+    min: isFinite(Number(mn)) ? Number(mn) : null,
+    max: isFinite(Number(mx)) ? Number(mx) : null,
+    step: isFloat ? 0.1 : 1,
+    integer: !isFloat,
+    hint: '改完会回读一次，只显示板子上真实生效的值。'
+  });
+  if (v === null) return;
+  const num = Number(v);
+  if (!isFinite(num)) { toast('请输入数字'); return; }
+  const r = await call('fc_write', t, i, ty, num, nm);
+  toast((r && (r.msg || r.why)) || '失败');
+  if (r && r.ok) fcSetVal(t, i, ty, r.readback, nm);
+}
+async function fcLoad() {
+  const kw = (document.getElementById('fcKw') || {}).value || '';
+  const r = await call('fc_search', kw, fcCat, 400);
+  const box = document.getElementById('fcList');
+  if (!box) return;
+  if (!r || !r.ok) { box.textContent = (r && r.why) || '查询失败'; return; }
+  if (!r.items.length) { box.textContent = '没有匹配的参数'; return; }
+  box.innerHTML = '<table class="tbl"><tr><th>参数</th><th>索引</th><th>类型</th><th>范围</th><th>当前值</th><th></th></tr>' +
+    r.items.map(p =>
+      '<tr><td>' + esc(p.name) + (p.fav ? ' ★' : '') + '<div class="sub">' + esc(p.cat_cn || p.cat || '') + '</div></td>' +
+      '<td class="mono">' + p.index + '</td><td class="mono">' + esc(p.type) + '</td>' +
+      '<td class="sub">' + p.min + ' ~ ' + p.max + '</td>' +
+      '<td class="mono" id="fcv_' + p.table + '_' + p.index + '">—</td>' +
+      '<td><button class="btn ghost" onclick="fcReadOne(' + p.table + ',' + p.index + ',\'' + p.type + '\',\'' + esc(p.name) + '\')">读</button> ' +
+      '<button class="btn" onclick="fcWriteOne(' + p.table + ',' + p.index + ',\'' + p.type + '\',\'' + esc(p.name) + '\',' + p.min + ',' + p.max + ')">改</button></td></tr>'
+    ).join('') + '</table>';
+  const meta = document.getElementById('fcMeta');
+  if (meta) meta.textContent = '本次列出 ' + r.total + ' 条' + (r.truncated ? '（已截断，建议加关键字）' : '');
+}
+async function fcProbe() {
+  toast('正在连接…');
+  const r = await call('fc_probe');
+  toast((r && (r.msg || r.why)) || (r && r.ok ? '已连接' : '失败'));
+  await fcStatus();
+}
+async function fcDisconnect() {
+  await call('fc_disconnect');
+  toast('已断开');
+  await fcStatus();
+}
+async function fcRestore() {
+  const r = await call('fc_restore');
+  toast((r && (r.msg || r.why)) || '失败');
+}
+async function fcReadVisible() {
+  const rows = Array.from(document.querySelectorAll('#fcList table tr')).slice(1);
+  if (!rows.length) { toast('先查询出参数'); return; }
+  const items = [];
+  for (const tr of rows.slice(0, 40)) {
+    const td = tr.querySelectorAll('td');
+    const id = td[4].id;               // fcv_<table>_<index>
+    const m = id.match(/^fcv_(\d+)_(\d+)$/);
+    if (!m) continue;
+    items.push({ table: Number(m[1]), index: Number(m[2]), type: td[2].textContent.trim(), name: td[0].textContent.trim() });
+  }
+  toast('读取 ' + items.length + ' 项…');
+  const r = await call('fc_read_batch', items, 40);
+  if (r && r.ok) {
+    r.items.forEach(it => fcSetVal(it.table, it.index, it.type, it.value, it.name));
+    toast('已读取 ' + r.items.filter(x => x.ok).length + '/' + r.items.length);
+  } else toast((r && r.why) || '失败');
+}
+
+
+
+function fcUsbCard() {
+  return card('直连飞机（USB，不经过遥控器）',
+    '<div class="sub">把飞机用 USB 线直接插到电脑上，点「扫描串口」→「直连」。' +
+    '飞机插上后一般会出现一个 DJI 串口（VID 2CA3）。注意：DJI Assistant 2 会独占串口，先关掉它。</div>' +
+    '<div class="sub" id="fcPorts" style="margin-top:8px">还没扫描。</div>' +
+    '<div class="btn-row" style="margin-top:10px">' +
+    '<button class="btn blue" onclick="fcPortsScan()">扫描串口</button>' +
+    '<button class="btn" onclick="fcConnectUsb()">直连飞机</button>' +
+    '<button class="btn ghost" onclick="fcReconnectRc()">备用：改回经遥控器</button>' +
+    '</div>');
+}
+
+async function fcPortsScan() {
+  const el = document.getElementById('fcPorts');
+  if (el) el.textContent = '扫描中…';
+  const r = await call('fc_ports');
+  if (!el) return;
+  if (!r || !r.ok) { el.innerHTML = '<span style="color:#ff453a">' + esc((r && r.why) || '失败') + '</span>'; return; }
+  if (!r.items.length) { el.textContent = '没有检测到任何串口（飞机没插或驱动没装）。'; return; }
+  el.innerHTML = r.items.map(p =>
+    '<div>' + (p.dji ? '🎯 ' : '• ') + '<b>' + esc(p.port) + '</b> ' + esc(p.name || '') +
+    (p.dji ? ' <span style="color:#30d158">（DJI 设备）</span>' : '') + '</div>').join('');
+}
+
+async function fcConnectUsb() {
+  toast('正在直连飞机…');
+  const r = await call('fc_connect_usb', null, 115200);
+  toast((r && (r.msg || r.why)) || '失败');
+  await fcStatus();
+}
+
+async function fcReconnectRc() {
+  await call('fc_connect_rc');
+  toast('已改回「经遥控器」模式');
+  await fcStatus();
+}
+
+
+
+function fwToggleRc() {
+  fwOnlyRc = !fwOnlyRc;
+  const b = document.getElementById('fwRcBtn');
+  if (b) b.textContent = fwOnlyRc ? '现在：只看遥控器（点一下看全部）' : '只看遥控器';
+  fwLoadModels();
+}
+
+
+
+/* ============ 简易调参：一点就开 / 一关就关 / 一拉就变 ============ */
+let qkData = { switches: [], sliders: [] };
+let qkVals = {};
+
+async function renderQuick(wrap) {
+  wrap.innerHTML =
+    pageHead('简易调参', '开关式飞控参数：点一下就开，点一下就关，滑块一拉就变——改完看得见、能还原、能回出厂') +
+    card('连接', '<div id="qkStat" class="sub">正在检测…</div>' +
+      '<div id="qkPreflight" class="sub" style="margin-top:8px"></div>' +
+      '<div class="btn-row" style="margin-top:10px">' +
+      '<button class="btn blue" onclick="qkConnect()">连接（自动：飞机 USB 优先）</button>' +
+      '<button class="btn ghost" onclick="qkRead()">读取当前值</button>' +
+      '<button class="btn ghost" onclick="qkRevert()">撤销我改的（还原备份）</button>' +
+      '<button class="btn red" onclick="qkFactory()">恢复出厂参数</button>' +
+      '<button class="btn ghost" onclick="qkLoad()">刷新列表</button>' +
+      '</div>') +
+    card('本机型不适用的项（如实列出，不给你假开关）', '<div id="qkDropped" class="sub">正在载入…</div>') +
+    card('地区与法规（FCC / CE）', '<div id="qkRegions" class="sub">正在载入…</div>') +
+    card('开关（一点就开 / 一关就关）', '<div id="qkSwitches" class="sub">正在载入…</div>') +
+    card('滑块（数值类，一拉就变）', '<div id="qkSliders" class="sub">正在载入…</div>') +
+    card('说明与风险', '<div class="sub">' +
+      '· 每个开关都写了**中文名**，下面小字是**参数原名**与出处——两行对着看，改之前你能自己核对。<br>' +
+      '· 开关只列三种：① 用户点名要的（FCC 地区、解除限高/限速、限飞）② 有公开依据的（djiparam 的 known_toggles，MIT）③ 参数表里 min=0 / max=1 的真布尔量。<br>' +
+      '· 写入三重保护：写前核对飞机回报的参数名（不一致直接拒写）、原值自动备份、写完回读。<br>' +
+      '· 「撤销我改的」＝按备份还原（只还原你改过的）；「恢复出厂参数」＝把带默认值的项写回参数表默认值。<br>' +
+      '· 没连上时按钮会告诉你原因，不会假装成功。<br>' +
+      '· ⚠️ 飞控参数会影响飞行行为，请在不起飞、桨叶拆掉的情况下先熟悉。FCC / 解除限高限速属于地区与法规项，请自行确认当地法律。' +
+      '</div>');
+
+  await qkLoad();
+  await qkLoadRegions();
+}
+
+async function qkLoadRegions() {
+  const el = document.getElementById('qkRegions');
+  if (!el) return;
+  const r = await call('fc_regions');
+  const rows = (r && r.regions) || [];
+  let html = '<table class="tbl"><tr><th>地区</th><th>写入值</th><th>操作</th></tr>';
+  rows.forEach(g => {
+    html += '<tr><td><b>' + esc(g.cn) + '</b>' +
+      (g.iso ? '<div class="sub mono">ISO ' + esc(g.iso) + '</div>' : '') + '</td>' +
+      '<td class="mono">' + esc(g.value) + '</td>' +
+      '<td><button class="btn ghost" onclick="qkSet(\'ce_country_type\',' + Number(g.value) + ')">切到这个地区</button></td></tr>';
+  });
+  html += '</table>';
+  html += '<div class="sub" style="margin-top:8px">· 这就是「打开 FCC」的做法：把飞控里记录的地区码写成美国（840）。<br>' +
+    '· 注意：这只改参数里的地区码，**能不能真生效取决于固件与飞机自身判定**；写完请点「读取当前值」回读确认。<br>' +
+    '· 部分地区码（344 香港 / 643 俄罗斯）仅供对照，不保证合法可用。</div>';
+  el.innerHTML = html;
+}
+
+async function qkFactory() {
+  if (!await askConfirm('恢复出厂参数：把页面上带默认值的开关/滑块写回参数表默认值。\n\n不会重置激活状态、账号、校准数据。\n确定继续？')) return;
+  toast('正在恢复出厂参数…');
+  const r = await call('fc_factory_restore');
+  if (r && r.ok) {
+    toast(r.msg || '已恢复出厂参数');
+  } else {
+    toast((r && (r.msg || r.why)) || '恢复失败');
+  }
+  log('恢复出厂参数：' + ((r && r.msg) || (r && r.why) || '无返回'), r && r.ok ? 'ok' : 'warn');
+  await qkRead();
+}
+
+
+async function fcAutoConnect() {
+  toast('正在连接飞机（USB 直连优先）…');
+  const r = await call('fc_auto_connect');
+  if (r && r.ok) toast(r.msg || '已连接'); else toast((r && r.why) || '连接失败');
+  log('连接飞机：' + ((r && (r.msg || r.why)) || '无返回'), r && r.ok ? 'ok' : 'warn');
+  await fcStatus();
+}
+
+async function qkConnect() {
+  toast('正在连接飞机（USB 直连优先）…');
+  const r = await call('fc_auto_connect');
+  if (r && r.ok) { toast(r.msg || '已连接'); } else { toast((r && r.why) || '连接失败'); }
+  await qkStat();
+}
+
+async function qkStat() {
+  const st = await call('fc_status');
+  const el = document.getElementById('qkStat');
+  if (!el) return;
+  const on = st && st.connected;
+  const lk = st && st.link;
+  const model = st && st.model ? st.model : '';
+  const exact = st && st.model_exact;
+  el.innerHTML = (on ? '<span class="pill green">已连接</span>' : '<span class="pill red">未连接</span>') +
+    '　链路：' + esc(lk === 'usb' ? 'USB 直连飞机（纯电脑）' : (lk === 'rc' ? '经遥控器 DUML' : '未连接')) +
+    '　参数表：' + esc((st && st.table && st.table.count) || 0) + ' 条' +
+    (model ? '　机型：<b>' + esc(model) + '</b>' + (exact ? ' <span class="pill green">已精确匹配</span>' : ' <span class="pill">按通用表</span>') : '') +
+    (on ? '' : '<div class="sub" style="margin-top:6px">没连上：飞机没开机 / 该 USB 口不开放 DUML / DJI Assistant 2 占用串口 / 需要先在飞机上进入调参模式。</div>');
+  await qkPreflight();
+}
+
+async function qkPreflight() {
+  const el = document.getElementById('qkPreflight');
+  if (!el) return;
+  let pf = null;
+  try { pf = await call('fc_preflight'); } catch (e) { }
+  if (!pf || !pf.ok) { el.innerHTML = '<div class="sub">（体检结果拿不到）</div>'; return; }
+  const items = pf.items || [];
+  if (!items.length) {
+    el.innerHTML = '<span class="pill green">环境正常</span> <div class="sub">没发现会挡住调参的因素。</div>';
+    return;
+  }
+  let html = '';
+  items.forEach(it => {
+    const cls = it.level === 'bad' ? 'red' : '';
+    html += '<div class="sub" style="margin:4px 0"><span class="pill ' + cls + '">' + esc(it.what) + '</span> ' + esc(it.why) + '</div>';
+  });
+  el.innerHTML = html;
+}
+
+async function qkLoad() {
+  const q = await call('fc_quick');
+  if (!q || !q.ok) { toast((q && q.why) || '载入失败'); return; }
+  qkData = q;
+  qkRender();
+  await qkStat();
+  const dp = document.getElementById('qkDropped');
+  if (dp) {
+    const rows = q.dropped || [];
+    if (!rows.length) {
+      dp.innerHTML = '<span class="pill green">全部适用</span> <div class="sub">本页列出的每一项在当前机型参数表里都存在。</div>';
+    } else {
+      let h = '<div class="sub">这些项在你这架飞机上<b>没有对应参数</b>（不同机型的参数集合不一样），所以这里不给你假开关：</div><table class="tbl"><tr><th>类型</th><th>参数</th><th>原因</th></tr>';
+      rows.forEach(d => {
+        h += '<tr><td>' + esc(d.kind) + '</td><td><b>' + esc(d.cn || d.name) + '</b><div class="sub mono">' + esc(d.name) + '</div></td><td class="sub">' + esc(d.why) + '</td></tr>';
+      });
+      dp.innerHTML = h + '</table>';
+    }
+  }
+  log('简易调参：' + (q.switches || []).length + ' 个开关 / ' + (q.sliders || []).length + ' 个滑块' +
+    (q.model ? '（机型 ' + q.model + '）' : ''), 'ok');
+}
+
+function qkRender() {
+  const sw = document.getElementById('qkSwitches');
+  const sl = document.getElementById('qkSliders');
+  if (sw) {
+    const groups = (qkData.groups || []).slice();
+    const order = g => { const i = groups.indexOf(g); return i < 0 ? 99 : i; };
+    const items = (qkData.switches || []).slice().sort((a, b) => order(a.group) - order(b.group));
+    let html = '<table class="tbl"><tr><th>开关（中文名 / 参数原名）</th><th>当前</th><th>开/关值</th><th>操作</th></tr>';
+    let lastG = null;
+    items.forEach(s => {
+      const g = s.group || '其他开关';
+      if (g !== lastG) {
+        html += '<tr class="grp"><td colspan="4"><b>' + esc(g) + '</b></td></tr>';
+        lastG = g;
+      }
+      const cur = (s.name in qkVals) ? qkVals[s.name] : '—';
+      const isOn = String(cur) !== '—' && Number(cur) === Number(s.on);
+      const isOff = String(cur) !== '—' && Number(cur) === Number(s.off);
+      const risk = s.risk === 'high' ? ' <span class="pill red">高风险</span>' : (s.risk === 'mid' ? ' <span class="pill">注意</span>' : '');
+      html += '<tr><td><b>' + esc(s.cn) + '</b>' + risk +
+        '<div class="sub mono">' + esc(s.name) + '　[' + esc(s.src || '') + ']</div>' +
+        (s.note ? '<div class="sub">' + esc(s.note) + '</div>' : '') + '</td>' +
+        '<td class="mono">' + esc(cur) + '</td>' +
+        '<td class="mono">' + esc(s.on) + ' / ' + esc(s.off) + '</td>' +
+        '<td style="white-space:nowrap">' +
+        '<button class="btn ' + (isOn ? 'blue' : 'ghost') + '" onclick="qkSet(\'' + esc(s.name) + '\',' + Number(s.on) + ')">开</button> ' +
+        '<button class="btn ' + (isOff ? 'blue' : 'ghost') + '" onclick="qkSet(\'' + esc(s.name) + '\',' + Number(s.off) + ')">关</button>' +
+        '</td></tr>';
+    });
+    html += '</table>';
+    sw.innerHTML = html;
+  }
+  if (sl) {
+    const rows = (qkData.sliders || []).map(s => {
+      const cur = (s.name in qkVals) ? qkVals[s.name] : s.def;
+      const id = 'qks_' + s.name.replace(/[^A-Za-z0-9]/g, '_');
+      return '<tr><td><b>' + esc(s.cn) + '</b>' +
+        '<div class="sub mono">' + esc(s.name) + '　范围 ' + esc(s.min) + ' ~ ' + esc(s.max) + '</div></td>' +
+        '<td class="mono" id="' + id + '_v">' + esc(cur === null || cur === undefined ? '—' : cur) + '</td>' +
+        '<td style="min-width:220px"><input type="range" min="' + esc(s.min) + '" max="' + esc(s.max) + '" step="' + esc(s.step) +
+        '" value="' + esc(cur === null || cur === undefined ? s.def : cur) + '" style="width:100%" ' +
+        'oninput="document.getElementById(\'' + id + '_v\').textContent=this.value" ' +
+        'onchange="qkSetRange(\'' + esc(s.name) + '\',this.value)"></td></tr>';
+    }).join('');
+    sl.innerHTML = '<table class="tbl"><tr><th>参数（原名）</th><th>当前</th><th>拉动调整（松手即写入）</th></tr>' + rows + '</table>';
+  }
+}
+
+async function qkRead() {
+  const r = await call('fc_quick_read');
+  if (!r || !r.ok) { toast((r && r.why) || '读取失败'); return; }
+  (r.items || []).forEach(i => { if (i.value !== null && i.value !== undefined) qkVals[i.name] = i.value; });
+  qkRender();
+  toast('已读取 ' + (r.items || []).length + ' 项');
+}
+
+async function qkSet(name, value) {
+  const r = await call('fc_quick_set', name, value);
+  if (r && r.ok) {
+    qkVals[name] = (r.readback !== undefined && r.readback !== null) ? r.readback : value;
+    toast(name.split('.').pop() + ' → ' + value + '（已回读 ' + qkVals[name] + '）');
+  } else {
+    toast((r && r.why) || '写入失败');
+  }
+  qkRender();
+}
+
+async function qkSetRange(name, value) {
+  await qkSet(name, Number(value));
+}
+
+async function qkRevert() {
+  const r = await call('fc_quick_revert');
+  toast(r && r.ok ? '已还原改过的参数' : ((r && r.why) || '还原失败'));
+  await qkRead();
 }

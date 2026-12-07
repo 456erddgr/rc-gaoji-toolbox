@@ -53,11 +53,15 @@ html,body{
   position:fixed;inset:0;z-index:0;pointer-events:none;
   background-size:cover;background-position:center;background-repeat:no-repeat;
   opacity:0;transition:opacity .5s var(--ease);
+  filter:brightness(var(--wp-bright,1.06)) saturate(var(--wp-sat,1.03));
 }
 .wallpaper.on{opacity:1}
 .wallpaper::after{
   content:'';position:absolute;inset:0;
-  background:linear-gradient(180deg, rgba(6,8,14,.55) 0%, rgba(6,8,14,.72) 100%);
+  background:linear-gradient(180deg,
+    rgba(6,8,14,var(--wp-dim-a,.18)) 0%,
+    rgba(6,8,14,var(--wp-dim-b,.30)) 55%,
+    rgba(6,8,14,var(--wp-dim-c,.44)) 100%);
 }
 body.has-wp .bg-blobs{opacity:.25}
 body.has-wp{background:#06080e}
@@ -496,8 +500,11 @@ html, body {
 /* ===== 自定义壁纸：重新校色，保证文字可读、玻璃不发灰 ===== */
 body.has-wp .wallpaper::after{
   background:
-    linear-gradient(180deg, rgba(6,8,14,.78) 0%, rgba(6,8,14,.86) 55%, rgba(6,8,14,.92) 100%),
-    radial-gradient(120% 90% at 50% 0%, rgba(10,60,140,.20), transparent 62%);
+    linear-gradient(180deg,
+      rgba(6,8,14,var(--wp-dim-a,18%)) 0%,
+      rgba(6,8,14,var(--wp-dim-b,30%)) 55%,
+      rgba(6,8,14,var(--wp-dim-c,40%)) 100%),
+    radial-gradient(120% 90% at 50% 0%, rgba(10,60,140,.16), transparent 62%);
 }
 body.has-wp .bg-blobs{opacity:.12;filter:blur(140px)}
 body.has-wp .glass,
@@ -639,3 +646,100 @@ body.has-wp .console{background:linear-gradient(160deg, rgba(10,12,20,.78), rgba
   background:linear-gradient(180deg,rgba(28,28,30,.86),rgba(16,16,18,.92)) !important;
   border:1px solid rgba(255,255,255,.10) !important;
 }
+
+/* ===== 动效增强（v6.3）：页面进场、卡片逐张浮现、按钮高光、导航指示条 ===== */
+@keyframes pageIn2 {
+  from { opacity: 0; transform: translateY(14px) scale(.992); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+.page-wrap > * { animation: pageIn2 .34s cubic-bezier(.22,1,.36,1) both; }
+.page-wrap > *:nth-child(2) { animation-delay: .04s; }
+.page-wrap > *:nth-child(3) { animation-delay: .08s; }
+.page-wrap > *:nth-child(4) { animation-delay: .12s; }
+.page-wrap > *:nth-child(5) { animation-delay: .16s; }
+.page-wrap > *:nth-child(6) { animation-delay: .20s; }
+
+/* 卡片 hover 轻微上浮 + 描边提亮 */
+.card, .glass { transition: transform .18s cubic-bezier(.22,1,.36,1), border-color .18s, box-shadow .18s; }
+.card:hover { transform: translateY(-2px); border-color: rgba(255,255,255,.14); }
+
+/* 按钮按下回弹与高光扫过 */
+.btn { position: relative; overflow: hidden; transition: transform .12s, filter .18s, box-shadow .18s; }
+.btn:active { transform: scale(.972); }
+.btn::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(120px circle at var(--mx,50%) var(--my,50%), rgba(255,255,255,.16), transparent 60%);
+  opacity: 0; transition: opacity .18s;
+}
+.btn:hover::after { opacity: 1; }
+
+/* 导航项：左侧蓝色指示条滑入 */
+.nav-item { position: relative; }
+.nav-item::before {
+  content: ""; position: absolute; left: 6px; top: 50%; width: 3px; height: 0;
+  background: var(--accent, #0a84ff); border-radius: 2px;
+  transform: translateY(-50%); transition: height .2s cubic-bezier(.22,1,.36,1);
+}
+.nav-item.on::before, .nav-item.active::before { height: 18px; }
+
+/* 数值变化时的高亮脉冲 */
+@keyframes pulseVal { 0% { color: #fff; } 100% { color: inherit; } }
+.stat-value { transition: color .3s; }
+
+
+/* ===== 表格（调参 / 固件页）===== */
+.tbl {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.tbl th {
+  text-align: left;
+  font-weight: 600;
+  color: var(--txt3);
+  padding: 8px 10px;
+  border-bottom: 1px solid rgba(255,255,255,.09);
+  white-space: nowrap;
+}
+.tbl td {
+  padding: 9px 10px;
+  border-bottom: 1px solid rgba(255,255,255,.05);
+  vertical-align: middle;
+}
+.tbl tr:hover td { background: rgba(255,255,255,.03); }
+.tbl .mono, .mono {
+  font-family: "Cascadia Mono", Consolas, monospace;
+  font-size: 12.5px;
+  color: #d7d9e0;
+}
+
+
+/* ===== 下拉框（固件仓库）===== */
+.sel {
+  -webkit-appearance: none;
+  appearance: none;
+  background: rgba(255,255,255,.06);
+  color: var(--txt, #e8e9ee);
+  border: 1px solid rgba(255,255,255,.12);
+  border-radius: 10px;
+  padding: 9px 12px;
+  font-size: 13px;
+  outline: none;
+  cursor: pointer;
+}
+.sel:hover { background: rgba(255,255,255,.10); }
+.sel option { background: #15161a; color: #e8e9ee; }
+
+
+/* ===== 键值行：值用亮色，浅壁纸上也读得清 ===== */
+.kv-v{color:#f5f7fa;font-weight:600;text-shadow:0 1px 2px rgba(0,0,0,.45)}
+.kv-k{color:#c3cbd9}
+
+/* ===== 键值行（kv）===== */
+.kv-row{display:flex;align-items:baseline;justify-content:space-between;gap:18px;
+  padding:8px 0;border-bottom:1px solid rgba(255,255,255,.07)}
+.kv-row:last-child{border-bottom:0}
+.kv-k{flex:0 0 auto;font-size:13px;color:#c3cbd9}
+.kv-v{text-align:right;font-size:13.5px;font-weight:600;color:#ffffff;
+  text-shadow:0 1px 3px rgba(0,0,0,.5)}
+.kv-sub{display:block;font-size:11.5px;color:#aab4c6;margin-top:3px;font-weight:400}

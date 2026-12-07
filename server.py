@@ -13,7 +13,11 @@ import sys
 import threading
 import time
 import urllib.parse
-from http.server import HTTPServer, BaseHTTPRequestHandler
+from http.server import BaseHTTPRequestHandler
+try:
+    from http.server import ThreadingHTTPServer as _Server
+except Exception:
+    from http.server import HTTPServer as _Server
 
 try:
     import engine as _E
@@ -172,6 +176,10 @@ class Handler(BaseHTTPRequestHandler):
             if not isinstance(result, str):
                 result = json.dumps(result, ensure_ascii=False)
         except Exception as e:
+            try:
+                E.crash_log("api:" + method, e)
+            except Exception:
+                pass
             result = json.dumps({"ok": False, "msg": str(e)}, ensure_ascii=False)
         self._send(200, result.encode("utf-8"), "application/json; charset=utf-8")
 
@@ -202,7 +210,8 @@ def find_port(start=47800, tries=60):
 
 def serve(api, port):
     Handler.api = api
-    httpd = HTTPServer(("127.0.0.1", port), Handler)
+    httpd = _Server(("127.0.0.1", port), Handler)
+    httpd.daemon_threads = True
     t = threading.Thread(target=httpd.serve_forever, daemon=True)
     t.start()
     return httpd

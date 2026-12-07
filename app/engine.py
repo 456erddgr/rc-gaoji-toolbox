@@ -14,6 +14,9 @@ import os
 import re
 import sys
 import subprocess
+import threading
+import time
+import traceback
 
 
 def _res_dir():
@@ -315,3 +318,61 @@ def human(n):
 
 def kb_human(kb):
     return human((kb or 0) * 1024)
+
+
+# ==================== 稳定性基础设施 ====================
+# 为什么要有这个：
+#   界面是 Edge，所有 API 都在 HTTP 线程里跑。tkinter 的对话框（选文件、提示框）
+#   一旦在非主线程 new Tk()，Windows 上会直接让进程静默退出 —— 用户看到的就是
+#   「一点就闪退」。所以对话框必须排队回主线程执行。
+
+_DLG_Q = []
+_DLG_LOCK = threading.Lock()
+UI_EXEC = None          # 由 run_app 注入：把函数丢给 tkinter 主线程执行
+
+
+def ui_ask_open_file(title="选择文件", types=None, timeout=180):
+    """在 HTTP 线程里安全地弹出系统文件选择框（排队到主线程）"""
+    if UI_EXEC is None:
+        return {"ok": False, "why": "界面还没准备好，请稍后再点一次"}
+    box = {"done": False, "path": None, "err": None}
+
+    def _job():
+        try:
+            import tkinter as tk
+            from tkinter import filedialog
+            top = tk.Toplevel() if UI_EXEC and False else None  # 保持简单：直接用主 root
+            p = filedialog.askopenfilename(title=title, filetypes=types or [("全部文件", "*.*")])
+            box["path"] = p or None
+        except Exception as e:
+            box["err"] = str(e)
+        finally:
+            box["done"] = True
+
+    try:
+        UI_EXEC(_job)
+    except Exception as e:
+        return {"ok": False, "why": "无法打开选择框：%s" % e}
+    t0 = time.time()
+    while not box["done"] and time.time() - t0 < timeout:
+        time.sleep(0.05)
+    if box["err"]:
+        return {"ok": False, "why": "对话框异常：%s" % box["err"]}
+    if not box["done"]:
+        return {"ok": False, "why": "等待选择超时"}
+    if not box["path"]:
+        return {"ok": False, "why": "取消"}
+    return {"ok": True, "path": box["path"]}
+
+
+def crash_log(where, exc=None):
+    """所有未捕获异常都落到 out/crash.log，用户能贴给我们看"""
+    try:
+        os.makedirs(OUT, exist_ok=True)
+        with open(os.path.join(OUT, "crash.log"), "a", encoding="utf-8") as f:
+            f.write("\n===== %s =====\n" % time.strftime("%Y-%m-%d %H:%M:%S"))
+            f.write("[%s]\n" % where)
+            if exc is not None:
+                f.write("".join(traceback.format_exception(type(exc), exc, exc.__traceback__)))
+    except Exception:
+        pass

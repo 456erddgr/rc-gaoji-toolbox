@@ -11,6 +11,8 @@ a = Analysis(
     # 主程序以 ASCII 文件名内置，安装后即 RC2Toolbox.exe
     datas=[
         (os.path.join(ROOT, 'payload_build', 'RCGaojiToolbox.exe'), 'payload'),
+        (os.path.join(ROOT, 'payload_build', 'ViGEmBus_Setup.exe'), 'payload'),
+        (os.path.join(ROOT, 'payload_build', 'drivers'), 'payload/drivers'),
     ],
     hiddenimports=[],
     hookspath=[],

@@ -1,0 +1,744 @@
+/* ==========================================================================
+   RC 搞机工具箱 · glass2.css
+   这一层的三件事：
+   1. 明暗两套主题（默认跟随系统，可手动切，localStorage 记住）
+   2. 液态玻璃（多层通透 + 边缘折射 + 跟随指针的镜面高光 + 内沿亮线）
+   3. 动效（克制但够用：切页、卡片入场、悬停、按压、数值滚动、
+      导航胶囊滑动、标签下划线滑动、日志逐行淡入、连接状态呼吸）
+   规则底线不变：不用 emoji 当图标、不写渐变文字、不做装饰性模糊、不套卡片。
+   ========================================================================== */
+
+/* ============================ 1. 主题令牌 ============================ */
+
+html[data-theme="light"]{
+  --sk-canvas:      #f4f5f7;
+  --sk-surface-1:   #ffffff;
+  --sk-surface-2:   #fafafb;
+  --sk-surface-3:   #f1f2f4;
+  --sk-surface-4:   #e9eaee;
+  --sk-console:     #f7f8fa;
+
+  --sk-line:        #e3e4e8;
+  --sk-line-strong: #cfd1d7;
+
+  --sk-ink:         #0a0a0b;
+  --sk-ink-muted:   #3f434a;
+  --sk-ink-subtle:  #6b6f76;
+  --sk-ink-tertiary:#9aa0a6;
+
+  --sk-accent:      #5e6ad2;
+  --sk-accent-hi:   #4a56c4;
+  --sk-accent-dim:  rgba(94,106,210,.12);
+  --sk-ok:          #1a7f37;
+  --sk-warn:        #9a6700;
+  --sk-danger:      #cf222e;
+  --sk-danger-dim:  rgba(207,34,46,.10);
+
+  /* 玻璃参数（浅色下要更"厚"一点才看得见） */
+  --lg-tint:        rgba(255,255,255,.72);
+  --lg-tint-2:      rgba(255,255,255,.52);
+  --lg-rim:         rgba(255,255,255,.85);
+  --lg-rim-outer:   rgba(15,16,17,.10);
+  --lg-ink-shadow:  rgba(10,10,11,.06);
+  --lg-sheen:       rgba(255,255,255,.70);
+}
+
+html[data-theme="dark"]{
+  --lg-tint:        rgba(20,21,22,.66);
+  --lg-tint-2:      rgba(15,16,17,.46);
+  --lg-rim:         rgba(255,255,255,.10);
+  --lg-rim-outer:   rgba(0,0,0,.55);
+  --lg-ink-shadow:  rgba(0,0,0,.42);
+  --lg-sheen:       rgba(255,255,255,.14);
+}
+
+/* 浅色下壁纸与压幕要反过来（亮底不能压黑） */
+html[data-theme="light"] .wallpaper{ filter:saturate(.55) brightness(1.06) }
+html[data-theme="light"] body::before{
+  background:linear-gradient(180deg, rgba(244,245,247,.72) 0%, rgba(244,245,247,.82) 60%, rgba(244,245,247,.90) 100%);
+}
+html[data-theme="light"] .bg-blobs{ opacity:.18 !important }
+html[data-theme="light"] .noise{ opacity:.05 !important }
+
+/* ============================ 2. 液态玻璃 ============================ */
+
+/* 面：三层结构 —— 底色 → 折射（伪元素）→ 镜面高光（伪元素） */
+.glass, .card, .console, .titlebar, .sidebar{
+  position:relative;
+  isolation:isolate;
+  background:
+    linear-gradient(180deg, var(--lg-tint) 0%, var(--lg-tint-2) 100%);
+  backdrop-filter: blur(22px) saturate(165%);
+  -webkit-backdrop-filter: blur(22px) saturate(165%);
+  border:1px solid var(--lg-rim-outer);
+  box-shadow:
+    0 1px 0 0 var(--lg-rim) inset,          /* 上沿亮线 */
+    0 -1px 0 0 rgba(255,255,255,.04) inset, /* 下沿微光 */
+    0 18px 48px -18px var(--lg-ink-shadow);
+}
+
+/* 边缘折射：只作用在靠近边框的一圈，用遮罩把中间掏空 —— 这是"液态"的关键 */
+html.lg-refract .glass::before,
+html.lg-refract .card::before{
+  content:"";
+  position:absolute; inset:0;
+  border-radius:inherit;
+  pointer-events:none;
+  z-index:0;
+  backdrop-filter: url(#rcGlassRefract);
+  -webkit-backdrop-filter: url(#rcGlassRefract);
+  -webkit-mask-image: radial-gradient(120% 100% at 50% 50%, transparent 58%, #000 92%);
+  mask-image: radial-gradient(120% 100% at 50% 50%, transparent 58%, #000 92%);
+  opacity:.9;
+}
+
+/* 镜面高光：跟着指针走的一道柔光（skin.js / glass.js 写 --mx/--my） */
+.glass::after, .card::after{
+  content:"";
+  position:absolute; inset:0;
+  border-radius:inherit;
+  pointer-events:none;
+  z-index:0;
+  background:
+    radial-gradient(340px 200px at var(--mx,50%) var(--my,0%),
+      var(--lg-sheen) 0%, transparent 62%);
+  opacity:0;
+  transition:opacity .35s var(--sk-ease);
+}
+.glass:hover::after, .card:hover::after{ opacity:.55 }
+
+/* 内容要浮在两层之上 */
+.glass > *, .card > *, .console > *, .titlebar > *, .sidebar > *{ position:relative; z-index:1 }
+
+/* 卡片：加一点点"厚度"，悬停时抬起 */
+.card{
+  transition: transform .38s var(--sk-ease), box-shadow .38s var(--sk-ease), border-color .3s var(--sk-ease);
+}
+.card:hover{
+  transform: translateY(-2px);
+  border-color: var(--sk-line-strong);
+  box-shadow:
+    0 1px 0 0 var(--lg-rim) inset,
+    0 26px 60px -22px var(--lg-ink-shadow);
+}
+
+/* 日志台：玻璃但更暗，方便读等宽字 */
+.console{
+  background:linear-gradient(180deg, var(--lg-tint-2), var(--lg-tint-2));
+  backdrop-filter: blur(18px) saturate(150%);
+  -webkit-backdrop-filter: blur(18px) saturate(150%);
+}
+
+/* ============================ 3. 动效 ============================ */
+
+/* 3.1 切页：内容逐条上浮淡入（唯一的主编排，其它都是微交互） */
+@keyframes rcRise{ from{opacity:0; transform:translateY(9px)} to{opacity:1; transform:none} }
+.page-wrap > *{ animation: rcRise .48s var(--sk-ease) both }
+.page-wrap > *:nth-child(1){animation-delay:0ms}
+.page-wrap > *:nth-child(2){animation-delay:38ms}
+.page-wrap > *:nth-child(3){animation-delay:76ms}
+.page-wrap > *:nth-child(4){animation-delay:114ms}
+.page-wrap > *:nth-child(5){animation-delay:152ms}
+.page-wrap > *:nth-child(6){animation-delay:190ms}
+.page-wrap > *:nth-child(7){animation-delay:228ms}
+.page-wrap > *:nth-child(8){animation-delay:266ms}
+
+/* 3.2 导航：胶囊滑动 + 图标轻推 */
+.nav-item{ position:relative; transition:color .22s var(--sk-ease), background .22s var(--sk-ease) }
+.nav-item .nav-ico{ transition:transform .28s var(--sk-ease) }
+.nav-item:hover .nav-ico{ transform:translateX(2px) }
+.nav-item.on .nav-ico{ transform:none }
+/* 选中态底下那条"正在这里"的小杠，横向展开 */
+.nav-item::after{
+  content:""; position:absolute; left:10px; right:10px; bottom:5px; height:2px;
+  border-radius:2px; background:var(--sk-accent);
+  transform:scaleX(0); transform-origin:left center;
+  transition:transform .34s var(--sk-ease);
+}
+.nav-item.on::after{ transform:scaleX(1) }
+
+/* 3.3 按钮：按下去有反馈，悬停有一道扫光 */
+.btn{ position:relative; overflow:hidden; transition:transform .14s var(--sk-ease), background .2s, border-color .2s, color .2s }
+.btn:active{ transform:translateY(1px) scale(.985) }
+.btn::before{
+  content:""; position:absolute; top:0; bottom:0; width:38%;
+  left:-45%;
+  background:linear-gradient(90deg, transparent, var(--lg-sheen), transparent);
+  transform:skewX(-18deg); opacity:0; pointer-events:none;
+}
+.btn:hover::before{ animation: rcSheen .72s var(--sk-ease) }
+@keyframes rcSheen{ 0%{left:-45%; opacity:.0} 22%{opacity:.9} 100%{left:112%; opacity:0} }
+
+/* 3.4 数值：变化时滚动替换 + 一次性高亮 */
+.stat-value{ font-variant-numeric: tabular-nums; transition:color .3s var(--sk-ease) }
+@keyframes rcTick{ 0%{opacity:.25; transform:translateY(-3px)} 100%{opacity:1; transform:none} }
+.stat-value.tick{ animation: rcTick .3s var(--sk-ease) }
+
+/* 3.5 标签页 / 分段控件：下划线滑动 */
+.term-tab{ position:relative; transition:color .22s var(--sk-ease) }
+.term-tab::after{
+  content:""; position:absolute; left:8px; right:8px; bottom:2px; height:2px; border-radius:2px;
+  background:var(--sk-accent); transform:scaleX(0); transform-origin:center;
+  transition:transform .3s var(--sk-ease);
+}
+.term-tab.on::after{ transform:scaleX(1) }
+
+/* 3.6 连接状态：未连接静止，已连接呼吸 */
+@keyframes rcBreath{ 0%,100%{opacity:.5; transform:scale(1)} 50%{opacity:1; transform:scale(1.25)} }
+.dev-badge.on .dot{ animation: rcBreath 2.4s var(--sk-ease-in-out) infinite }
+
+/* 3.7 弹窗：弹簧式进场（dialog.js 生成 .rc-dlg） */
+@keyframes rcPop{ from{opacity:0; transform:translateY(12px) scale(.975)} to{opacity:1; transform:none} }
+@keyframes rcFade{ from{opacity:0} to{opacity:1} }
+.rc-dlg{ animation: rcPop .34s var(--sk-ease) both }
+.rc-dlg-mask{ animation: rcFade .22s var(--sk-ease) both }
+
+/* 3.8 日志：新行滑入（skin.js 打 .ln） */
+@keyframes rcLine{ from{opacity:0; transform:translateX(-6px)} to{opacity:1; transform:none} }
+.con-body .ln{ animation: rcLine .26s var(--sk-ease) both }
+
+/* 3.9 滚动条：玻璃化，悬停变亮 */
+::-webkit-scrollbar{ width:10px; height:10px }
+::-webkit-scrollbar-track{ background:transparent }
+::-webkit-scrollbar-thumb{
+  background:color-mix(in srgb, var(--sk-line-strong) 90%, transparent);
+  border-radius:6px; border:2px solid transparent; background-clip:padding-box;
+  transition:background .2s var(--sk-ease);
+}
+::-webkit-scrollbar-thumb:hover{ background:color-mix(in srgb, var(--sk-accent) 70%, var(--sk-line-strong)) }
+
+/* 3.10 焦点环：键盘可达，别用浏览器默认的 */
+:focus-visible{ outline:2px solid var(--sk-accent); outline-offset:2px; border-radius:var(--sk-r-sm) }
+
+/* 3.11 主题切换按钮（放在标题栏右侧） */
+.themebtn{
+  width:30px; height:26px; margin-right:6px;
+  display:inline-flex; align-items:center; justify-content:center;
+  background:transparent; border:1px solid transparent; border-radius:var(--sk-r-sm);
+  color:var(--sk-ink-subtle); cursor:pointer;
+  transition:color .2s var(--sk-ease), background .2s var(--sk-ease), border-color .2s var(--sk-ease), transform .3s var(--sk-ease);
+}
+.themebtn:hover{ color:var(--sk-ink); background:var(--sk-surface-3); border-color:var(--sk-line) }
+.themebtn:active{ transform:scale(.92) }
+.themebtn svg{ width:15px; height:15px; display:block }
+/* 图标随主题转一下，别生硬地换 */
+.themebtn .ico-sun, .themebtn .ico-moon{ transition:transform .45s var(--sk-ease), opacity .3s var(--sk-ease) }
+html[data-theme="light"] .themebtn .ico-sun{ transform:rotate(0) scale(1); opacity:1 }
+html[data-theme="light"] .themebtn .ico-moon{ transform:rotate(-70deg) scale(.6); opacity:0; position:absolute }
+html[data-theme="dark"] .themebtn .ico-sun{ transform:rotate(70deg) scale(.6); opacity:0; position:absolute }
+html[data-theme="dark"] .themebtn .ico-moon{ transform:rotate(0) scale(1); opacity:1 }
+
+/* ============================ 4. 尊重系统设置 ============================ */
+@media (prefers-reduced-motion: reduce){
+  *, *::before, *::after{
+    animation-duration:.001ms !important;
+    animation-iteration-count:1 !important;
+    transition-duration:.001ms !important;
+  }
+  .card:hover{ transform:none }
+  .glass::after, .card::after{ opacity:0 !important }
+}
+
+
+/* ===================== 5. 浅色主题必须压住 skin.css（它大量用 !important） ===================== */
+
+/* 画布：把壁纸调亮、压幕换成亮色，否则浅色主题底下还是一团黑 */
+html[data-theme="light"] .wallpaper{
+  filter: blur(14px) saturate(.52) brightness(1.02) !important;
+}
+html[data-theme="light"] body::before{
+  background: linear-gradient(180deg,
+    rgba(246,247,249,.86) 0%,
+    rgba(246,247,249,.90) 60%,
+    rgba(246,247,249,.94) 100%) !important;
+}
+html[data-theme="light"] .bg-blobs{ opacity:.12 !important; filter: blur(36px) saturate(.45) !important }
+html[data-theme="light"] .noise{ opacity:.035 !important }
+
+/* 面板与卡片：浅色下必须是"白玻璃"，不能被深色令牌压回去 */
+html[data-theme="light"] .card,
+html[data-theme="light"] .glass,
+html[data-theme="light"] .console{
+  background: linear-gradient(180deg, rgba(255,255,255,.86), rgba(255,255,255,.70)) !important;
+  border-color: rgba(15,16,17,.08) !important;
+  box-shadow:
+    0 1px 0 0 rgba(255,255,255,.9) inset,
+    0 18px 44px -20px rgba(10,10,11,.16) !important;
+}
+html[data-theme="light"] .titlebar,
+html[data-theme="light"] .sidebar{
+  background: linear-gradient(180deg, rgba(255,255,255,.92), rgba(250,250,251,.84)) !important;
+  border-color: rgba(15,16,17,.08) !important;
+}
+html[data-theme="light"] .card:hover{
+  border-color: rgba(15,16,17,.16) !important;
+  box-shadow: 0 1px 0 0 rgba(255,255,255,.95) inset, 0 26px 56px -24px rgba(10,10,11,.22) !important;
+}
+
+/* 表头 / 次级面 */
+html[data-theme="light"] .tbl th,
+html[data-theme="light"] .term-tabs,
+html[data-theme="light"] .con-head{
+  background: rgba(255,255,255,.72) !important;
+}
+
+/* 空值、说明文字在亮底上要够灰但不能看不见 */
+html[data-theme="light"] .stat.is-empty .stat-value{ color:#9aa0a6 !important }
+html[data-theme="light"] .sub,
+html[data-theme="light"] .tip,
+html[data-theme="light"] .dim{ color:#5f6469 !important }
+
+/* 深色下把皮肤自身的 !important 让回来（保持原样即可，这里只兜底边框） */
+html[data-theme="dark"] .card:hover{ border-color: var(--sk-line-strong) }
+
+
+/* 浅色：内层小块（实时状态里那排、列表行、标签页、表格头）也要跟着变白，
+   否则会出现"白面板里嵌一排黑板" */
+html[data-theme="light"] .stat,
+html[data-theme="light"] .mini-card,
+html[data-theme="light"] .qk-item,
+html[data-theme="light"] .list-row,
+html[data-theme="light"] .tip,
+html[data-theme="light"] .pill,
+html[data-theme="light"] .tag,
+html[data-theme="light"] .empty{
+  background: rgba(255,255,255,.78) !important;
+  border-color: rgba(15,16,17,.09) !important;
+  color: var(--sk-ink) !important;
+}
+html[data-theme="light"] .stat:hover,
+html[data-theme="light"] .list-row:hover{ background: #ffffff !important; border-color: rgba(15,16,17,.16) !important }
+html[data-theme="light"] .stat-label{ color: #7b8085 !important }
+html[data-theme="light"] .stat-sub{ color: #6b6f76 !important }
+html[data-theme="light"] .stat-value{ color: var(--sk-ink) !important }
+html[data-theme="light"] .stat.is-empty .stat-value{ color: #9aa0a6 !important }
+
+html[data-theme="light"] .tbl th{ background: #f3f4f6 !important; color: #5f6469 !important }
+html[data-theme="light"] .tbl td{ border-color: rgba(15,16,17,.08) !important }
+html[data-theme="light"] .tbl tr:hover td{ background: rgba(94,106,210,.05) !important }
+
+html[data-theme="light"] .term-tabs{ background: #f1f2f4 !important; border-color: rgba(15,16,17,.08) !important }
+html[data-theme="light"] .term-tab{ color: #5f6469 !important }
+html[data-theme="light"] .term-tab.on{ color: var(--sk-ink) !important }
+
+html[data-theme="light"] .console,
+html[data-theme="light"] .con-body{ background: rgba(250,250,251,.86) !important }
+html[data-theme="light"] .con-body .ln{ color: #22262a !important }
+html[data-theme="light"] .con-head{ background: rgba(255,255,255,.80) !important; border-color: rgba(15,16,17,.08) !important }
+
+html[data-theme="light"] .nav-item{ color: #4b5055 !important }
+html[data-theme="light"] .nav-item:hover{ background: rgba(15,16,17,.05) !important; color: var(--sk-ink) !important }
+html[data-theme="light"] .nav-item.on{ background: var(--sk-accent) !important; color: #fff !important }
+
+html[data-theme="light"] .btn{ background: rgba(15,16,17,.05) !important; border-color: rgba(15,16,17,.10) !important; color: var(--sk-ink) !important }
+html[data-theme="light"] .btn:hover{ background: rgba(15,16,17,.09) !important; border-color: rgba(15,16,17,.18) !important }
+html[data-theme="light"] .btn.blue, html[data-theme="light"] .btn.primary{ background: var(--sk-accent) !important; color: #fff !important; border-color: transparent !important }
+html[data-theme="light"] .btn.red, html[data-theme="light"] .btn.danger{ background: rgba(207,34,46,.10) !important; color: #b3161f !important; border-color: rgba(207,34,46,.24) !important }
+html[data-theme="light"] input, html[data-theme="light"] select, html[data-theme="light"] textarea{
+  background: #ffffff !important; color: var(--sk-ink) !important; border-color: rgba(15,16,17,.12) !important;
+}
+html[data-theme="light"] input::placeholder{ color: #9aa0a6 !important }
+
+
+/* ===================== 6. 按用户要求重做：壁纸不强制虚化 + 玻璃要看得见 ===================== */
+
+/* 壁纸：只用变量，默认 0 虚化（用户用外观面板自己调） */
+html[data-theme="light"] .wallpaper,
+html[data-theme="dark"] .wallpaper{
+  filter: blur(var(--wp-blur, 0px)) saturate(var(--wp-sat, 1.02)) brightness(var(--wp-bright, 1.04)) !important;
+  transform: none !important;
+}
+
+/* 压幕：跟 --wp-dim-* 走（外观面板控制），不写死 */
+html[data-theme="dark"] body::before{
+  background: linear-gradient(180deg,
+    rgba(3,4,6,var(--wp-dim-a, .18)) 0%,
+    rgba(3,4,6,var(--wp-dim-b, .26)) 60%,
+    rgba(3,4,6,var(--wp-dim-c, .34)) 100%) !important;
+}
+html[data-theme="light"] body::before{
+  background: linear-gradient(180deg,
+    rgba(246,247,249,calc(var(--wp-dim-a, .18) + .35)) 0%,
+    rgba(246,247,249,calc(var(--wp-dim-b, .26) + .40)) 60%,
+    rgba(246,247,249,calc(var(--wp-dim-c, .34) + .45)) 100%) !important;
+}
+
+/* 液态玻璃：位移 + 很小一点点模糊（模糊一大就把位移吃掉，这是之前"看不见玻璃"的原因） */
+.glass, .card, .titlebar, .sidebar{
+  backdrop-filter: url(#rcGlassRefract) blur(1.6px) saturate(175%) !important;
+  -webkit-backdrop-filter: blur(1.6px) saturate(175%) !important;
+}
+html[data-theme="dark"] .glass,
+html[data-theme="dark"] .card,
+html[data-theme="dark"] .titlebar,
+html[data-theme="dark"] .sidebar{
+  background:
+    linear-gradient(180deg, rgba(255,255,255,.055) 0%, rgba(255,255,255,.022) 55%, rgba(255,255,255,.038) 100%),
+    rgba(10,11,13,.52) !important;
+}
+html[data-theme="light"] .glass,
+html[data-theme="light"] .card,
+html[data-theme="light"] .titlebar,
+html[data-theme="light"] .sidebar{
+  background:
+    linear-gradient(180deg, rgba(255,255,255,.62) 0%, rgba(255,255,255,.34) 55%, rgba(255,255,255,.48) 100%),
+    rgba(255,255,255,.30) !important;
+}
+
+/* 边缘折射层：只留最外一圈，位移量给足 */
+html.lg-refract .glass::before,
+html.lg-refract .card::before,
+html.lg-refract .titlebar::before,
+html.lg-refract .sidebar::before{
+  content:""; position:absolute; inset:0; border-radius:inherit; pointer-events:none; z-index:0;
+  backdrop-filter: url(#rcGlassRefractBig) !important;
+  -webkit-backdrop-filter: url(#rcGlassRefractBig) !important;
+  -webkit-mask-image: radial-gradient(115% 105% at 50% 50%, transparent 62%, #000 100%);
+  mask-image: radial-gradient(115% 105% at 50% 50%, transparent 62%, #000 100%);
+  opacity:.85;
+}
+.titlebar, .sidebar{ position:relative; isolation:isolate }
+.titlebar > *, .sidebar > *{ position:relative; z-index:1 }
+
+/* 玻璃外沿：一圈很细的亮边，是"玻璃感"的一半 */
+.card, .glass{ box-shadow: 0 0 0 1px color-mix(in srgb, var(--lg-rim) 60%, transparent) inset,
+                          0 1px 0 0 var(--lg-rim) inset,
+                          0 20px 50px -22px var(--lg-ink-shadow) !important }
+
+/* 图标：统一尺寸，别让 SVG 自己撑 */
+.nav-ico{ width:17px; height:17px; display:inline-flex; align-items:center; justify-content:center; flex:0 0 17px }
+.nav-ico svg{ width:17px; height:17px; display:block }
+.btn svg, .head-ico svg, .ico svg{ width:15px; height:15px; display:block }
+h1 svg, .card h3 svg, .page-title svg{ width:16px; height:16px }
+svg{ shape-rendering:geometricPrecision }
+
+
+/* ===================== 7. 返工修补：主题按钮双图标 / 面板太透看不清字 ===================== */
+
+/* 主题按钮：两个 SVG 要叠在一起才能做旋转淡入，父级必须 relative */
+.themebtn{ position:relative }
+.themebtn svg{ position:absolute; left:50%; top:50%; margin:-7.5px 0 0 -7.5px }
+html[data-theme="light"] .themebtn .ico-sun,
+html[data-theme="dark"]  .themebtn .ico-moon{ position:absolute }
+
+/* 面板：玻璃归玻璃，字得看得清 —— 暗色压到 .62，亮色 .55 */
+html[data-theme="dark"] .glass,
+html[data-theme="dark"] .card,
+html[data-theme="dark"] .console{
+  background:
+    linear-gradient(180deg, rgba(255,255,255,.06) 0%, rgba(255,255,255,.02) 55%, rgba(255,255,255,.04) 100%),
+    rgba(9,10,12,.62) !important;
+}
+html[data-theme="dark"] .titlebar,
+html[data-theme="dark"] .sidebar{
+  background:
+    linear-gradient(180deg, rgba(255,255,255,.05) 0%, rgba(255,255,255,.02) 100%),
+    rgba(9,10,12,.66) !important;
+}
+html[data-theme="light"] .glass,
+html[data-theme="light"] .card,
+html[data-theme="light"] .console{
+  background:
+    linear-gradient(180deg, rgba(255,255,255,.66) 0%, rgba(255,255,255,.44) 55%, rgba(255,255,255,.58) 100%),
+    rgba(255,255,255,.34) !important;
+}
+html[data-theme="light"] .titlebar,
+html[data-theme="light"] .sidebar{
+  background:
+    linear-gradient(180deg, rgba(255,255,255,.78) 0%, rgba(255,255,255,.62) 100%),
+    rgba(255,255,255,.30) !important;
+}
+
+/* 日志台：本身要更"实"一点，等宽字压着壁纸没法读 */
+html[data-theme="dark"] .console{ background: rgba(7,8,10,.78) !important }
+html[data-theme="light"] .console{ background: rgba(252,252,253,.90) !important }
+
+/* 数值/标题加一点点字阴影，压在玻璃上更立得住（只暗色） */
+html[data-theme="dark"] .card h3,
+html[data-theme="dark"] .stat-value,
+html[data-theme="dark"] .stat-label{ text-shadow: 0 1px 2px rgba(0,0,0,.45) }
+
+
+/* ===================== 8. 主题按钮与外��面板按钮同款，别一个有一个没框 ===================== */
+.themebtn{
+  width:34px; height:28px; margin-right:6px;
+  display:inline-flex; align-items:center; justify-content:center;
+  background:rgba(255,255,255,.06) !important;
+  border:1px solid rgba(255,255,255,.12) !important;
+  border-radius:9px; color:#cfd6e4 !important;
+  position:relative; cursor:pointer;
+  transition:background .18s var(--sk-ease), border-color .18s var(--sk-ease), color .18s var(--sk-ease), transform .3s var(--sk-ease);
+}
+html[data-theme="light"] .themebtn{
+  background:rgba(15,16,17,.05) !important;
+  border-color:rgba(15,16,17,.12) !important;
+  color:#3f434a !important;
+}
+.themebtn:hover{ background:rgba(255,255,255,.13) !important; border-color:rgba(255,255,255,.26) !important; color:#fff !important }
+html[data-theme="light"] .themebtn:hover{ background:rgba(15,16,17,.10) !important; border-color:rgba(15,16,17,.22) !important; color:#0a0a0b !important }
+.themebtn:active{ transform:scale(.92) }
+.themebtn svg{ width:15px; height:15px }
+
+
+/* ===================== 9. 接上设置面板的变量（磨砂 / 厚度都归用户调） ===================== */
+.glass, .card, .titlebar, .sidebar, .console{
+  backdrop-filter: url(#rcGlassRefract) blur(var(--lg-blur, 14px)) saturate(168%) !important;
+  -webkit-backdrop-filter: blur(var(--lg-blur, 14px)) saturate(168%) !important;
+}
+html[data-theme="dark"] .glass,
+html[data-theme="dark"] .card,
+html[data-theme="dark"] .console{
+  background:
+    linear-gradient(180deg, rgba(255,255,255,.07) 0%, rgba(255,255,255,.025) 55%, rgba(255,255,255,.045) 100%),
+    rgba(9,10,12, var(--glass-a, .72)) !important;
+}
+html[data-theme="dark"] .titlebar,
+html[data-theme="dark"] .sidebar{
+  background:
+    linear-gradient(180deg, rgba(255,255,255,.05) 0%, rgba(255,255,255,.02) 100%),
+    rgba(9,10,12, var(--glass-a, .74)) !important;
+}
+html[data-theme="light"] .glass,
+html[data-theme="light"] .card,
+html[data-theme="light"] .console{
+  background:
+    linear-gradient(180deg, rgba(255,255,255,.62) 0%, rgba(255,255,255,.34) 55%, rgba(255,255,255,.5) 100%),
+    rgba(255,255,255, var(--glass-a, .80)) !important;
+}
+html[data-theme="light"] .titlebar,
+html[data-theme="light"] .sidebar{
+  background:
+    linear-gradient(180deg, rgba(255,255,255,.72) 0%, rgba(255,255,255,.5) 100%),
+    rgba(255,255,255, var(--glass-a, .80)) !important;
+}
+html[data-theme="dark"] .console{ background: rgba(7,8,10, calc(var(--glass-a, .72) + .1)) !important }
+html[data-theme="light"] .console{ background: rgba(252,252,253, calc(var(--glass-a, .80) + .12)) !important }
+
+
+/* ===================== 10. 面板底色兜底（多层简写容易互相盖，这里用 background-color 定死） ===================== */
+html[data-theme="dark"] .glass,
+html[data-theme="dark"] .card,
+html[data-theme="dark"] .console{
+  background-color: rgba(11,12,15, var(--glass-a, .84)) !important;
+}
+html[data-theme="dark"] .titlebar,
+html[data-theme="dark"] .sidebar{
+  background-color: rgba(11,12,15, var(--glass-a, .86)) !important;
+}
+html[data-theme="light"] .glass,
+html[data-theme="light"] .card,
+html[data-theme="light"] .console{
+  background-color: rgba(255,255,255, var(--glass-a, .84)) !important;
+}
+html[data-theme="light"] .titlebar,
+html[data-theme="light"] .sidebar{
+  background-color: rgba(255,255,255, var(--glass-a, .86)) !important;
+}
+
+
+/* ===================== 11. 内层小块也要有底色（探测到 .stat 计算值是 transparent） ===================== */
+html[data-theme="dark"] .stat,
+html[data-theme="dark"] .mini-card,
+html[data-theme="dark"] .qk-item,
+html[data-theme="dark"] .list-row,
+html[data-theme="dark"] .tip,
+html[data-theme="dark"] .pill,
+html[data-theme="dark"] .tag,
+html[data-theme="dark"] .empty,
+html[data-theme="dark"] .bar{
+  background-color: rgba(255,255,255,.055) !important;
+  border:1px solid rgba(255,255,255,.075) !important;
+  border-radius:12px;
+}
+html[data-theme="light"] .stat,
+html[data-theme="light"] .mini-card,
+html[data-theme="light"] .qk-item,
+html[data-theme="light"] .list-row,
+html[data-theme="light"] .tip,
+html[data-theme="light"] .pill,
+html[data-theme="light"] .tag,
+html[data-theme="light"] .empty,
+html[data-theme="light"] .bar{
+  background-color: rgba(255,255,255,.92) !important;
+  border:1px solid rgba(15,16,17,.07) !important;
+  border-radius:12px;
+}
+html[data-theme="dark"] .stat:hover,
+html[data-theme="dark"] .list-row:hover{ background-color: rgba(255,255,255,.085) !important }
+html[data-theme="light"] .stat:hover,
+html[data-theme="light"] .list-row:hover{ background-color:#fff !important; border-color:rgba(15,16,17,.14) !important }
+
+
+/* ===================== 12. 圆角与裁切统一（消灭直角、溢出裁切） ===================== */
+:root{
+  --r-card:16px;   /* 大卡片 */
+  --r-mid:12px;    /* 小卡片/行 */
+  --r-ctl:10px;    /* 按钮/输入 */
+}
+html[data-theme="light"], html[data-theme="dark"]{ }
+
+.card, .glass, .console, .panel{ border-radius: var(--r-card) !important; overflow: hidden }
+.stat, .mini-card, .qk-item, .list-row, .tip, .empty, .bar{ border-radius: var(--r-mid) !important }
+.btn, .btn2, .ghost, input, select, textarea, .term-tab, .sel{
+  border-radius: var(--r-ctl) !important;
+}
+/* 卡片头部不要被裁掉圆角 */
+.card > .card-title:first-child{ border-radius: var(--r-card) var(--r-card) 0 0 }
+/* 表格最后一行贴底时也别顶破圆角 */
+.card table{ border-radius: 0 0 var(--r-card) var(--r-card); overflow: hidden }
+/* 滚动条别顶到圆角外面 */
+.page-wrap::-webkit-scrollbar, .main::-webkit-scrollbar{ border-radius: 999px }
+/* 任何东西都不该横向溢出被切一半 */
+.card > *, .stat > *, .list-row > *{ min-width: 0 }
+
+
+/* ===================== 13. 内容区承托层：壁纸退后，正文压前 ===================== */
+/* 大厂感的关键：卡片是"浮在桌面上的纸"，桌面本身要退到后面。
+   这里不去改壁纸本身（用户要通透），只在内容区叠一层很轻的渐隐承托。 */
+.main{ position: relative; isolation: isolate }
+.main::before{
+  content:""; position:absolute; inset:0; pointer-events:none; z-index:0;
+  background:
+    radial-gradient(120% 90% at 50% -10%, rgba(255,255,255,.05), transparent 58%),
+    linear-gradient(180deg, rgba(4,5,8,.16), rgba(4,5,8,.06) 40%, rgba(4,5,8,.20));
+}
+html[data-theme="light"] .main::before{
+  background:
+    radial-gradient(120% 90% at 50% -10%, rgba(255,255,255,.34), transparent 62%),
+    linear-gradient(180deg, rgba(244,245,247,.40), rgba(244,245,247,.20) 42%, rgba(244,245,247,.46));
+}
+.main > *{ position: relative; z-index: 1 }
+
+/* 页头：标题 + 说明，给页面一个"起手式" */
+.page-wrap > h1, .page-wrap > .page-title{
+  font-size:19px; font-weight:620; letter-spacing:-.022em; margin:2px 0 2px;
+}
+.page-wrap > .sub{ margin:0 0 14px; font-size:12.5px; color:var(--sk-ink-subtle); max-width:70ch }
+
+/* 数字一律等宽对齐（大厂仪表盘都这么干） */
+.stat-value, .kv b, .tbl td, .mono{ font-variant-numeric: tabular-nums }
+
+/* 卡片内距节奏：上疏下紧 */
+.card{ padding:18px 20px 16px !important }
+.card-title{ margin-bottom:12px !important; font-size:13px !important; letter-spacing:-.01em }
+.card-title + *{ margin-top:0 }
+
+/* 阴影更贴地，不要发虚 */
+html[data-theme="dark"] .card{
+  box-shadow: 0 1px 0 rgba(255,255,255,.045) inset, 0 10px 26px -14px rgba(0,0,0,.72) !important;
+}
+html[data-theme="light"] .card{
+  box-shadow: 0 1px 0 rgba(255,255,255,.9) inset, 0 10px 26px -16px rgba(15,16,17,.22) !important;
+}
+
+
+/* ===================== 14. 侧栏与标题栏做实：壁纸只在内容区露 ===================== */
+/* 大厂产品的共同点：导航是实心面板，不是透明玻璃。透明会让人一直看到花纹。 */
+html[data-theme="dark"] .sidebar{
+  background: linear-gradient(180deg, rgba(22,24,29,.86), rgba(16,18,22,.90)) !important;
+  border-right: 1px solid rgba(255,255,255,.07) !important;
+}
+html[data-theme="dark"] .titlebar{
+  background: rgba(18,20,24,.86) !important;
+  border-bottom: 1px solid rgba(255,255,255,.07) !important;
+}
+html[data-theme="light"] .sidebar{
+  background: linear-gradient(180deg, rgba(255,255,255,.90), rgba(250,250,252,.92)) !important;
+  border-right: 1px solid rgba(15,16,17,.08) !important;
+}
+html[data-theme="light"] .titlebar{
+  background: rgba(255,255,255,.88) !important;
+  border-bottom: 1px solid rgba(15,16,17,.08) !important;
+}
+
+/* 内容区壁纸再退一档 */
+html[data-theme="dark"] .main::before{
+  background:
+    linear-gradient(180deg, rgba(4,5,8,.34), rgba(4,5,8,.46) 45%, rgba(4,5,8,.56));
+}
+html[data-theme="light"] .main::before{
+  background:
+    linear-gradient(180deg, rgba(246,247,249,.62), rgba(246,247,249,.74) 45%, rgba(246,247,249,.80));
+}
+
+/* 页头下加一条发丝线，给页面一个"起手式" */
+.page-wrap > h1, .page-wrap > .page-title{
+  padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,.055);
+}
+html[data-theme="light"] .page-wrap > h1, html[data-theme="light"] .page-wrap > .page-title{
+  border-bottom-color: rgba(15,16,17,.07);
+}
+
+/* 数字再大一号，仪表盘才有"读数感" */
+.stat-value{ font-size:23px !important; font-weight:600 !important; letter-spacing:-.02em }
+
+/* 表格：只留发丝行，不要斑马纹 */
+.tbl th{
+  font-size:10.5px !important; letter-spacing:.09em; text-transform:uppercase;
+  color: var(--sk-ink-tertiary) !important; font-weight:600 !important;
+  border-bottom:1px solid rgba(255,255,255,.07) !important; padding:9px 10px !important;
+}
+html[data-theme="light"] .tbl th{ border-bottom-color: rgba(15,16,17,.08) !important }
+.tbl td{ padding:9px 10px !important; border-bottom:1px solid rgba(255,255,255,.04) !important }
+html[data-theme="light"] .tbl td{ border-bottom-color: rgba(15,16,17,.05) !important }
+.tbl tr:last-child td{ border-bottom:none !important }
+
+/* 主题切换时整页有个柔和的过渡，不要"啪"地闪 */
+html, body, .sidebar, .titlebar, .card, .glass, .btn, .nav-item, .stat{
+  transition: background-color .28s var(--sk-ease), border-color .28s var(--sk-ease), color .18s var(--sk-ease);
+}
+
+/* 提示条滑入 */
+.tip{ animation: rcTip .34s var(--sk-ease) both }
+@keyframes rcTip{ from{ opacity:0; transform:translateY(-4px) } to{ opacity:1; transform:none } }
+
+
+/* ===================== 15. 标题栏收口：右侧按钮不许被裁 ===================== */
+html, body{ overflow-x: hidden !important }
+.titlebar{ box-sizing: border-box !important; padding-right: 16px !important }
+.tb-right{ flex: 0 0 auto !important; display: flex; align-items: center; gap: 6px }
+.tb-right > *{ flex: 0 0 auto !important }
+.tb-center{ flex: 1 1 auto !important; min-width: 0 !important; display: flex; justify-content: center }
+.dev-badge{ max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.winbtn{ width: 28px !important; height: 28px !important; flex: 0 0 auto !important }
+.winbtn.close{ margin-left: 2px }
+
+/* 标题栏进场：整条从上方滑下来一点点，只做一次 */
+.titlebar{ animation: rcBarIn .5s var(--sk-ease) both }
+@keyframes rcBarIn{ from{ opacity:0; transform: translateY(-6px) } to{ opacity:1; transform:none } }
+
+/* 侧栏导航项逐条进场（第一次进页面时） */
+.nav-item{ animation: rcNavIn .42s var(--sk-ease) both }
+.nav-item:nth-child(1){ animation-delay: .02s }
+.nav-item:nth-child(2){ animation-delay: .04s }
+.nav-item:nth-child(3){ animation-delay: .06s }
+.nav-item:nth-child(4){ animation-delay: .08s }
+.nav-item:nth-child(5){ animation-delay: .10s }
+.nav-item:nth-child(6){ animation-delay: .12s }
+.nav-item:nth-child(7){ animation-delay: .14s }
+.nav-item:nth-child(8){ animation-delay: .16s }
+@keyframes rcNavIn{ from{ opacity:0; transform: translateX(-6px) } to{ opacity:1; transform:none } }
+
+
+/* ===================== 16. 圆角与左上角图标 ===================== */
+.card, .glass, .console, .modal, .rc-dlg{ border-radius: var(--r-card, 16px) !important }
+.btn, .setbtn, .themebtn, .winbtn{ border-radius: var(--r-ctl, 10px) !important }
+.stat, .mini-card, .qk-item, .list-row, .tip, .tbl{ border-radius: var(--r-mid, 12px) !important }
+.tbl{ overflow: hidden }
+.setbtn, .themebtn, .winbtn{ border-radius: 10px !important }
+
+/* 左上角品牌图标 */
+.logo{ display:inline-flex; align-items:center; justify-content:center;
+  width:26px; height:26px; border-radius:8px; padding:0; overflow:hidden;
+  box-shadow:0 6px 16px -8px rgba(94,106,210,.9) }
+.logo img{ width:26px; height:26px; display:block }
+.logo span{ display:none }
+
+
+
+
+
+
+
+/* ===== 截图模式：只隐藏滚动条，其余完全沿用运行中的程序（SwiftShader 真渲染玻璃） ===== */
+html.shot ::-webkit-scrollbar{ display:none !important; width:0 !important; height:0 !important }

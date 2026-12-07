@@ -51,6 +51,15 @@ gdi32 = ctypes.windll.gdi32
 dwmapi = ctypes.windll.dwmapi
 
 GWL_STYLE = -16
+GWL_EXSTYLE = -20
+WS_EX_TOOLWINDOW = 0x00000080
+WS_EX_APPWINDOW = 0x00040000
+WS_MINIMIZEBOX = 0x00020000
+WS_SYSMENU = 0x00080000
+WM_SETICON = 0x0080
+ICON_SMALL = 0
+ICON_BIG = 1
+SW_MINIMIZE = 6
 WS_CHILD = 0x40000000
 WS_VISIBLE = 0x10000000
 WS_POPUP = 0x80000000
@@ -122,6 +131,69 @@ def clear_round(hwnd):
 
 def screen_rect():
     return (0, 0, user32.GetSystemMetrics(0), user32.GetSystemMetrics(1))
+
+
+
+def prep_host_window(hwnd, title="RC 搞机工具箱"):
+    """让这个无边框窗口像一个正经应用：
+    - 进任务栏（WS_EX_APPWINDOW，去掉 WS_EX_TOOLWINDOW）
+    - 允许最小化（WS_MINIMIZEBOX）
+    - 设置窗口标题与图标
+    注意：都是先读原值再改，失败不影响主流程。"""
+    try:
+        ex = user32.GetWindowLongW(hwnd, GWL_EXSTYLE)
+        ex = (ex | WS_EX_APPWINDOW) & ~WS_EX_TOOLWINDOW
+        user32.SetWindowLongW(hwnd, GWL_EXSTYLE, ex)
+    except Exception:
+        pass
+    try:
+        st = user32.GetWindowLongW(hwnd, GWL_STYLE)
+        st = st | WS_MINIMIZEBOX | WS_SYSMENU
+        user32.SetWindowLongW(hwnd, GWL_STYLE, st)
+    except Exception:
+        pass
+    try:
+        user32.SetWindowTextW(hwnd, title)
+    except Exception:
+        pass
+    # 图标：优先从自己的 exe 抽，抽不到就用 ui/assets/favicon.ico
+    hicon = None
+    try:
+        shell32 = ctypes.windll.shell32
+        big = ctypes.c_void_p()
+        small = ctypes.c_void_p()
+        exe = sys.executable
+        if getattr(sys, "frozen", False):
+            exe = sys.executable
+        if shell32.ExtractIconExW(exe, 0, ctypes.byref(big), ctypes.byref(small), 1) > 0:
+            hicon = (big.value, small.value)
+    except Exception:
+        hicon = None
+    if not hicon:
+        try:
+            ico = os.path.join(apidir, "ui", "assets", "favicon.ico")
+            if not os.path.isfile(ico):
+                ico = os.path.join(getattr(sys, "_MEIPASS", apidir), "ui", "assets", "favicon.ico")
+            if os.path.isfile(ico):
+                LR_LOADFROMFILE = 0x0010
+                IMAGE_ICON = 1
+                hb = user32.LoadImageW(None, ico, IMAGE_ICON, 32, 32, LR_LOADFROMFILE)
+                hs = user32.LoadImageW(None, ico, IMAGE_ICON, 16, 16, LR_LOADFROMFILE)
+                if hb:
+                    hicon = (hb, hs or hb)
+        except Exception:
+            hicon = None
+    if hicon:
+        try:
+            user32.SendMessageW(hwnd, WM_SETICON, ICON_BIG, ctypes.c_void_p(hicon[0]))
+            user32.SendMessageW(hwnd, WM_SETICON, ICON_SMALL, ctypes.c_void_p(hicon[1]))
+        except Exception:
+            pass
+    try:
+        user32.SetWindowPos(hwnd, 0, 0, 0, 0, 0,
+                            SWP_NOSIZE | SWP_NOMOVE | SWP_NOZORDER | SWP_FRAMECHANGED)
+    except Exception:
+        pass
 
 
 def work_rect():
@@ -310,10 +382,53 @@ def find_app_window(pid=None, title_kw="搞机工具箱"):
     return found[0] if found else None
 
 
+def _single_instance():
+    """已经开着一个就别再开第二个：否则两个实例抢 47800 端口，
+    第二个的界面会连到打不通的端口，表现就是「白屏/点了没反应」。"""
+    try:
+        import ctypes
+        k32 = ctypes.windll.kernel32
+        h = k32.CreateMutexW(None, False, "RCGaojiToolbox_SingleInstance")
+        if k32.GetLastError() == 183:  # ERROR_ALREADY_EXISTS
+            return None
+        return h
+    except Exception:
+        return True
+
+
+def _focus_existing():
+    try:
+        import ctypes
+        u32 = ctypes.windll.user32
+        hwnd = find_window("RC 搞机工具箱")
+        if hwnd:
+            u32.ShowWindow(hwnd, 9)
+            u32.SetForegroundWindow(hwnd)
+            return True
+    except Exception:
+        pass
+    return False
+
+
 def main():
     import tkinter as tk
     import server as S
     import main_api as A
+    import engine as E
+
+    _mux = _single_instance()
+    if _mux is None:
+        _focus_existing()
+        return
+
+    def _hook(t, v, tb):
+        E.crash_log("uncaught", v if v else None)
+        try:
+            import traceback
+            traceback.print_exception(t, v, tb)
+        except Exception:
+            pass
+    sys.excepthook = _hook
 
     apidir = app_dir()
     S.UI_BASE = os.path.join(res_dir(), "ui")
@@ -364,6 +479,7 @@ def main():
     root.update_idletasks()
     make_round(hw, ww, wh, CORNER_R)
     set_border_color(hw)
+    prep_host_window(hw)
     try:
         v = ctypes.c_int(2)
         dwmapi.DwmSetWindowAttribute(hw, 33, ctypes.byref(v), 4)
@@ -573,10 +689,16 @@ def main():
         return {"ok": True, "mode": state["mode"]}
 
     def do_minimize():
-        root.withdraw()
-        root.after(320, lambda: (root.deiconify(), root.lift(),
-                                 user32.SetForegroundWindow(hw)))
-        return {"ok": True}
+        # 真最小化：交给系统。任务栏里有这个窗口，点它就能回来。
+        try:
+            user32.ShowWindow(hw, SW_MINIMIZE)
+            return {"ok": True, "mode": "min"}
+        except Exception as e:
+            # 退路：至少藏起来再回来，别把窗口弄丢
+            root.withdraw()
+            root.after(200, lambda: (root.deiconify(), root.lift(),
+                                     user32.SetForegroundWindow(hw)))
+            return {"ok": False, "why": "ShowWindow 失败：%s" % e}
 
     def do_quit():
         root.after(0, lambda: (proc.terminate(), root.destroy()))  # noqa
@@ -618,6 +740,13 @@ def main():
     threading.Thread(target=watch, daemon=True).start()
     root.after(16, tick)
     root.after(300, lambda: user32.SetForegroundWindow(hw))
+    def _ui_exec(fn):
+        try:
+            root.after(0, fn)
+        except Exception:
+            pass
+    E.UI_EXEC = _ui_exec
+
     root.mainloop()
     try:
         proc.terminate()

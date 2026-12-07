@@ -2,6 +2,7 @@
 """RC 搞机工具箱 - JS API 实现"""
 import json
 import os
+import webbrowser
 import re
 import shutil
 import subprocess
@@ -18,8 +19,17 @@ for _p in (os.path.join(_HERE, "app"), _HERE):
 import engine as E
 import features as F
 import devices as D
+import rctune as RT
+import dji_param as DP
+import fcparam as FP
+import fcquick as FQ
+import fwrepo as FW
 import mirror as M
 import gamepad as GP
+import slot as SL
+import restore as RS
+import goggles as GG
+import goggles_stream as GS
 
 
 def app_dir():
@@ -45,7 +55,7 @@ class Api:
 
     # ---- 基础 ----
     def hello(self):
-        return _j({"name": "RC 搞机工具箱", "ver": "6.2", "author": "软糖布丁"})
+        return _j({"name": "RC 搞机工具箱", "ver": "6.27", "author": "软糖布丁"})
 
     def has_agreed(self):
         return _j({"agreed": os.path.isfile(AGREE_FILE)})
@@ -97,22 +107,75 @@ class Api:
                            "url": "/wallpaper?v=" + str(int(os.path.getmtime(p)))})
         return _j({"ok": True, "has": False, "url": ""})
 
-    def pick_wallpaper(self):
+
+    # ---------------------------------------------------------------
+    # 内置文件选择器用的接口（不弹 Windows 原生对话框）
+    # ★ 为什么要有这个：tkinter 在 HTTP 线程里 new Tk() 会让进程直接退出，
+    #   之前「选取镜像没反应/一点就闪退」就是这个原因。改成浏览器内自绘选择器。
+    # ---------------------------------------------------------------
+    def fs_roots(self):
+        out = []
+        for ch in "CDEFGHIJKLMNOPQRSTUVWXYZAB":
+            root = ch + ":\\"
+            try:
+                if os.path.isdir(root):
+                    out.append({"name": ch + ":", "path": root})
+            except Exception:
+                pass
+        home = os.path.expanduser("~")
+        if os.path.isdir(home):
+            out.insert(0, {"name": "用户目录", "path": home})
+        for label, sub in (("下载", "Downloads"), ("桌面", "Desktop")):
+            d = os.path.join(home, sub)
+            if os.path.isdir(d):
+                out.insert(1, {"name": label, "path": d})
+        return _j({"ok": True, "roots": out, "home": home})
+
+    def fs_list(self, path="", exts=""):
+        """列出目录。exts 形如 'img,bin,zip' 或 '*'（空=只看目录）"""
         try:
-            import tkinter as tk
-            from tkinter import filedialog
-            r = tk.Tk()
-            r.withdraw()
-            r.attributes("-topmost", True)
-            path = filedialog.askopenfilename(
-                title="选择壁纸图片",
-                filetypes=[("图片", "*.jpg *.jpeg *.png *.webp *.bmp *.gif"),
-                           ("所有文件", "*.*")])
-            r.destroy()
+            p = (path or "").strip() or os.path.expanduser("~")
+            p = os.path.abspath(p)
+            if not os.path.isdir(p):
+                return _j({"ok": False, "msg": "目录不存在：" + p})
+            want = None
+            exts = (exts or "").strip().lower()
+            if exts and exts != "*":
+                want = set("." + e.strip().lstrip(".") for e in exts.split(",") if e.strip())
+            dirs, files = [], []
+            with os.scandir(p) as it:
+                for e in it:
+                    try:
+                        if e.is_dir(follow_symlinks=False):
+                            dirs.append({"name": e.name, "path": e.path, "dir": True})
+                        else:
+                            ext = os.path.splitext(e.name)[1].lower()
+                            if want is not None and ext not in want:
+                                continue
+                            st = e.stat()
+                            files.append({"name": e.name, "path": e.path, "dir": False,
+                                          "size": st.st_size, "mtime": int(st.st_mtime)})
+                    except Exception:
+                        pass
+            dirs.sort(key=lambda x: x["name"].lower())
+            files.sort(key=lambda x: x["name"].lower())
+            parent = os.path.dirname(p.rstrip("\\")) or p
+            return _j({"ok": True, "path": p, "parent": parent,
+                       "dirs": dirs[:500], "files": files[:800],
+                       "n_dirs": len(dirs), "n_files": len(files)})
         except Exception as e:
-            return _err("打开文件选择器失败: " + str(e))
-        if not path:
-            return _j({"ok": False, "msg": "已取消"})
+            return _err(e)
+
+    def pick_wallpaper(self, path=""):
+        if path:
+            r = {"ok": True, "path": path}
+        else:
+            r = E.ui_ask_open_file("选择壁纸图片",
+                                   [("图片", "*.jpg *.jpeg *.png *.webp *.bmp *.gif"),
+                                    ("所有文件", "*.*")])
+        if not r.get("ok"):
+            return _j({"ok": False, "msg": r.get("why") or "已取消"})
+        path = r["path"]
         try:
             d = os.path.join(app_dir(), ".data")
             os.makedirs(d, exist_ok=True)
@@ -389,20 +452,16 @@ class Api:
                            "打开 Magisk App → 安装 → 选择并修补一个文件 → "
                            "选中它，等它生成 magisk_patched-xxxxx.img"})
 
-    def root_pick_patched(self):
+    def root_pick_patched(self, path=""):
         """第 3 步：选择 Magisk 打好的补丁镜像"""
-        try:
-            root = tk.Tk()
-            root.withdraw()
-            root.attributes("-topmost", True)
-            p = filedialog.askopenfilename(
-                title="选择 Magisk 打好的镜像（magisk_patched-*.img）",
-                filetypes=[("镜像文件", "*.img"), ("所有文件", "*.*")])
-            root.destroy()
-        except Exception as e:
-            return _err(e)
-        if not p:
-            return _j({"ok": False, "msg": "已取消"})
+        if path:
+            r = {"ok": True, "path": path}
+        else:
+            r = E.ui_ask_open_file("选择 Magisk 打好的镜像（magisk_patched-*.img）",
+                                   [("镜像文件", "*.img"), ("所有文件", "*.*")])
+        if not r.get("ok"):
+            return _j({"ok": False, "msg": r.get("why") or "已取消"})
+        p = r["path"]
         size = os.path.getsize(p)
         _, blk = self._boot_block()
         block = 0
@@ -629,6 +688,42 @@ esac
         except Exception as e:
             return _err(e)
 
+    # ---- 系统槽位（A/B 双系统）----
+    def slot_status(self):
+        try:
+            return _j(SL.status())
+        except Exception as e:
+            return _err(e)
+
+    def slot_set(self, target=""):
+        try:
+            ok, msg, detail = SL.set_slot(target)
+            return _j({"ok": ok, "msg": msg, "detail": detail})
+        except Exception as e:
+            return _err(e)
+
+    def slot_switch(self, target=""):
+        """一键：重启进 fastboot → 切槽 → 重启"""
+        try:
+            ok, msg, detail = SL.switch_and_reboot(target)
+            return _j({"ok": ok, "msg": msg, "detail": detail})
+        except Exception as e:
+            return _err(e)
+
+    def slot_to_fastboot(self):
+        try:
+            ok, msg, _ = SL.to_fastboot()
+            return _j({"ok": ok, "msg": msg})
+        except Exception as e:
+            return _err(e)
+
+    def slot_reboot_system(self):
+        try:
+            ok, msg, _ = SL.reboot_system()
+            return _j({"ok": ok, "msg": msg})
+        except Exception as e:
+            return _err(e)
+
     def fastboot_command(self, *args):
         """执行任意 fastboot 命令（高级）"""
         try:
@@ -813,19 +908,14 @@ esac
         except Exception as e:
             return _err(e)
 
-    def pick_install_apk(self):
-        try:
-            root = tk.Tk()
-            root.withdraw()
-            root.attributes("-topmost", True)
-            p = filedialog.askopenfilename(
-                title="选择 APK", filetypes=[("APK", "*.apk")])
-            root.destroy()
-            if not p:
-                return _j({"ok": False, "msg": "未选择"})
-            return _j({"ok": True, "path": p})
-        except Exception as e:
-            return _err(e)
+    def pick_install_apk(self, path=""):
+        if path:
+            r = {"ok": True, "path": path}
+        else:
+            r = E.ui_ask_open_file("选择 APK", [("APK", "*.apk")])
+        if not r.get("ok"):
+            return _j({"ok": False, "msg": r.get("why") or "未选择"})
+        return _j({"ok": True, "path": r["path"]})
 
     def install_apk(self, path):
         try:
@@ -935,19 +1025,14 @@ esac
             return _err(e)
 
     # ---- 刷机 ----
-    def pick_image(self):
-        try:
-            root = tk.Tk()
-            root.withdraw()
-            root.attributes("-topmost", True)
-            p = filedialog.askopenfilename(
-                title="选择镜像", filetypes=[("镜像", "*.img"), ("所有", "*.*")])
-            root.destroy()
-            if not p:
-                return _j({"ok": False})
-            return _j({"ok": True, "path": p})
-        except Exception as e:
-            return _err(e)
+    def pick_image(self, path=""):
+        if path:
+            r = {"ok": True, "path": path}
+        else:
+            r = E.ui_ask_open_file("选择镜像", [("镜像", "*.img"), ("所有文件", "*.*")])
+        if not r.get("ok"):
+            return _j({"ok": False, "msg": r.get("why") or "取消"})
+        return _j({"ok": True, "path": r["path"]})
 
     def fastboot_flash(self, part, img):
         try:
@@ -1049,11 +1134,74 @@ esac
         st.update(GP.available())
         return _j(st)
 
-    def pad_start(self, port=9999):
+    def pad_start(self, port=9999, reverse=True):
+        """reverse=True 时自动 adb reverse；USB 没连或不想用 USB 时传 False，
+        遥控器端直接连本机 IP:端口即可（需同网段）。"""
         try:
-            return _j(GP.start(port=int(port or 9999)))
+            return _j(GP.start(port=int(port or 9999), reverse=bool(reverse)))
         except Exception as e:
+            E.crash_log("pad_start", e)
             return _err("启动虚拟手柄失败: %s" % e)
+
+    # ---------- ADB Root（并入 Root-ADB.exe 的能力，只赋 adb 的 root，不动数据分区） ----------
+    _ADBROOT_DIR = "/data/adb-persist/rc-adbroot"
+
+    def _adbroot_payload(self, name):
+        """payload 目录：程序内置 tools/adbroot/ 或项目根 payload/adbroot/"""
+        for base in (os.path.join(E.RES, "tools", "adbroot"),
+                     os.path.join(E.APPDIR, "tools", "adbroot"),
+                     os.path.join(E.RES, "adbroot")):
+            fp = os.path.join(base, name)
+            if os.path.isfile(fp):
+                return fp
+        return None
+
+    def adbd_root_status(self):
+        if not E.device_serial():
+            return _j({"ok": False, "why": "没有检测到设备"})
+        uid = E.sh("id -u 2>/dev/null || id -u")
+        adbd = E.adb("shell", "ps -A | grep -c adbd-root")
+        root_prop = E.adb("shell", "getprop service.adb.root")
+        has_su = bool(E.find_su())
+        return _j({
+            "ok": True,
+            "uid": (uid.out or "").strip(),
+            "adbd_root": "1" in (adbd.out or ""),
+            "adb_root_prop": (root_prop.out or "").strip(),
+            "has_su": has_su,
+            "payload": bool(self._adbroot_payload("adbd-root")),
+            "tip": "这条路线只把 adb 自己提成 root（adbd-root 以 su 域启动），不改 boot/dji_apk 等任何分区，不影响数据。",
+        })
+
+    def adbd_root_enable(self):
+        if not E.device_serial():
+            return _err("没有检测到设备")
+        if not E.find_su():
+            return _err("当前没有 su（root）。这条路线需要设备已经 root 过；"
+                        "未 root 的设备请先用 Magisk 刷 boot 或走 Root-ADB 的 setuid 路线。")
+        b1 = self._adbroot_payload("adbd-root")
+        b2 = self._adbroot_payload("injected-start-root-adbd.sh")
+        if not b1 or not b2:
+            return _err("安装包内缺少 adbd-root 载荷（tools/adbroot/），无法执行。")
+        d = self._ADBROOT_DIR
+        E.sh("mkdir -p %s && chmod 755 %s" % (d, d))
+        E.adb("push", b1, d + "/adbd-root")
+        E.adb("push", b2, d + "/injected-start-root-adbd.sh")
+        E.sh("chmod 755 %s/adbd-root %s/injected-start-root-adbd.sh" % (d, d))
+        r = E.sh("%s/injected-start-root-adbd.sh" % d, timeout=60)
+        chk = E.sh("ps -A | grep adbd-root | head -3; id -u", timeout=20)
+        return _j({"ok": True, "out": (r.out or "")[-800:], "check": (chk.out or ""),
+                   "msg": "已尝试以 su 域启动 adbd-root。断开重连后 adb 就是 root。"})
+
+    def adbd_root_disable(self):
+        if not E.device_serial():
+            return _err("没有检测到设备")
+        E.sh("pkill -f adbd-root; setprop ctl.restart adbd", timeout=30)
+        return _j({"ok": True, "msg": "已停掉 adbd-root 并重启普通 adbd。"})
+
+    def pad_set_preset(self, name="mid"):
+        ok, cur = GP.set_preset(str(name or "mid"))
+        return _j({"ok": ok, "preset": cur, "presets": GP.presets()})
 
     def pad_stop(self):
         try:
@@ -1061,11 +1209,338 @@ esac
         except Exception as e:
             return _err("停止虚拟手柄失败: %s" % e)
 
+    # ---------------- 固件仓库（DankDroneDownloader 数据源）----------------
+    def fwrepo_models(self, brand="DJI", rc_only=True):
+        try:
+            return FW.models(brand, rc_only)
+        except Exception as e:
+            return _err("取机型列表失败：%s" % e)
+
+    def fwrepo_versions(self, code, brand="DJI"):
+        try:
+            return FW.versions(code, brand)
+        except Exception as e:
+            return _err("取版本列表失败：%s" % e)
+
+    def fwrepo_cats(self, code, ver, brand="DJI"):
+        try:
+            return FW.categories(code, ver, brand)
+        except Exception as e:
+            return _err("取类别失败：%s" % e)
+
+    def fwrepo_preview(self, code, ver, cat="", brand="DJI"):
+        try:
+            return FW.preview(code, ver, cat, brand)
+        except Exception as e:
+            return _err("预览失败：%s" % e)
+
+    def fwrepo_download(self, code, ver, cat="", brand="DJI"):
+        try:
+            return FW.download(code, ver, cat, brand)
+        except Exception as e:
+            return _err("开始下载失败：%s" % e)
+
+    def fwrepo_push(self, path, code=""):
+        """把下载好的固件推到遥控器内部存储，再用遥控器自己的升级入口装。
+        为什么不直接刷：DJI 固件是签名包，adb/fastboot 写不进去，
+        真正落盘必须由遥控器自己的升级程序做。"""
+        try:
+            if not path or not os.path.isfile(path):
+                return _err("找不到文件：%s" % path)
+            st = E.adb(["devices"], timeout=20)
+            if "device" not in (st or ""):
+                return _err("没有检测到设备，插上 USB 后重试")
+            remote_dir = "/sdcard/dji-fw"
+            E.adb(["shell", "mkdir", "-p", remote_dir], timeout=20)
+            sz = os.path.getsize(path)
+            r = E.adb(["push", path, remote_dir + "/"], timeout=1800)
+            ok = ("1 file pushed" in (r or "")) or ("pushed" in (r or ""))
+            return _j(ok=ok, size=sz, remote=remote_dir,
+                      hint="已推送，请在遥控器里打开「设置 → 系统更新 → 本地升级」选择该文件；"
+                           "不同固件版本入口可能不同，官方固件需要机型校验通过才会安装。")
+        except Exception as e:
+            return _err("推送失败：%s" % e)
+
+    def fwrepo_state(self):
+        try:
+            return FW.state()
+        except Exception as e:
+            return _err("取状态失败：%s" % e)
+
+    def fwrepo_cancel(self):
+        try:
+            return FW.cancel()
+        except Exception as e:
+            return _err("取消失败：%s" % e)
+
+    def fwrepo_open_dir(self, code=""):
+        try:
+            base = os.path.join(E.OUT, "fwrepo", "files")
+            d = os.path.join(base, code) if code else base
+            if not os.path.isdir(d):
+                d = base
+            os.makedirs(d, exist_ok=True)
+            os.startfile(d)
+            return _j(ok=True, path=d)
+        except Exception as e:
+            return _err("打开目录失败：%s" % e)
+
+    def fc_ports(self):
+        try:
+            return FP.ports()
+        except Exception as e:
+            return _err("枚举串口失败：%s" % e)
+
+    def fc_connect_usb(self, port=None, baud=115200):
+        try:
+            return FP.connect_usb(port, baud)
+        except Exception as e:
+            return _err("直连飞机失败：%s" % e)
+
+    def fc_connect_rc(self):
+        try:
+            return FP.connect_rc()
+        except Exception as e:
+            return _err("切换失败：%s" % e)
+
+    def fc_auto_connect(self, port=None, baud=115200):
+        """一键连接飞机：USB 直连优先（纯电脑），失败再回退经遥控器回环口。"""
+        try:
+            return FP.auto_connect(port, baud)
+        except Exception as e:
+            return _err("连接飞机失败：%s" % e)
+
+    def fc_quick(self):
+        try:
+            q = FQ.build()
+            st = FP.status()
+            q["connected"] = bool(st.get("connected"))
+            q["mode"] = st.get("mode")
+            q["link"] = st.get("link")
+            q["port"] = st.get("port")
+            q["rc_connected"] = bool(st.get("rc_connected"))
+            q["ok"] = True
+            return _j(q)
+        except Exception as e:
+            return _err("取简易参数失败：%s" % e)
+
+    def fc_quick_read(self):
+        try:
+            st = FP.status()
+            if not st.get("connected"):
+                return _err("还没连上飞机/遥控器——先把线接好，再点「连接」")
+            q = FQ.build()
+            out = []
+            for kind in ("switches", "sliders"):
+                for it in q.get(kind, []):
+                    try:
+                        v = FP.read(it.get("table"), it.get("index"), it.get("type") or "U16")
+                    except Exception:
+                        v = None
+                    out.append({"name": it.get("name"), "kind": kind, "value": v})
+            return _j({"ok": True, "items": out})
+        except Exception as e:
+            return _err("读参数失败：%s" % e)
+
+    def fc_quick_set(self, name, value):
+        try:
+            q = FQ.build()
+            it = None
+            for kind in ("switches", "sliders"):
+                for e in q.get(kind, []):
+                    if e.get("name") == name:
+                        it = e
+                        break
+                if it:
+                    break
+            if not it:
+                return _err("简易列表里没有这个参数：%s" % name)
+            if "min" in it:
+                try:
+                    fv = float(value)
+                except Exception:
+                    return _err("值必须是数字")
+                if fv < float(it["min"]) or fv > float(it["max"]):
+                    return _err("超出范围：%s 只允许 %s ~ %s" % (name, it["min"], it["max"]))
+            return FP.write(it.get("table"), it.get("index"), it.get("type") or "U16", value, name=name)
+        except Exception as e:
+            return _err("写入失败：%s" % e)
+
+    def fc_quick_revert(self):
+        try:
+            return FP.restore()
+        except Exception as e:
+            return _err("还原失败：%s" % e)
+
+    def fc_factory_restore(self):
+        """一键恢复出厂参数：把带默认值的开关/滑块写回参数表默认值。"""
+        try:
+            return _j(FQ.factory_restore())
+        except Exception as e:
+            return _err("恢复出厂参数失败：%s" % e)
+
+    def fc_regions(self):
+        """FCC / CE 地区候选（来自 fc_extras）。"""
+        try:
+            rows = []
+            try:
+                import fc_extras as FX
+                rows = list(getattr(FX, "FCC_REGIONS", []) or [])
+            except Exception:
+                rows = []
+            return _j({"ok": True, "regions": rows})
+        except Exception as e:
+            return _err("取地区列表失败：%s" % e)
+
+    def fc_status(self):
+        try:
+            return FP.status()
+        except Exception as e:
+            return _err("查询失败：%s" % e)
+
+    def fc_probe(self):
+        try:
+            return FP.probe()
+        except Exception as e:
+            return _err("连接失败：%s" % e)
+
+    def fc_detect_model(self):
+        """读板子的表属性 → 选出对应机型的参数表（这就是「未识别到飞机」的核心修复）。"""
+        try:
+            return FP.detect_model()
+        except Exception as e:
+            return _err("识别机型失败：%s" % e)
+
+    def fc_models(self):
+        """机型清单 + 当前生效的机型。"""
+        try:
+            return FP.model_info()
+        except Exception as e:
+            return _err("取机型清单失败：%s" % e)
+
+    def fc_preflight(self):
+        """调参前体检：把已知的挡路点（没插遥控器 / DJI Fly 没开 / EdgeTX 抢读口）列出来。"""
+        try:
+            return FP.preflight()
+        except Exception as e:
+            return _err("体检失败：%s" % e)
+
+    def fc_disconnect(self):
+        try:
+            return FP.disconnect()
+        except Exception as e:
+            return _err("断开失败：%s" % e)
+
+    def fc_categories(self):
+        try:
+            return FP.categories()
+        except Exception as e:
+            return _err("读取分类失败：%s" % e)
+
+    def fc_search(self, kw="", cat="", limit=400):
+        try:
+            return FP.search(kw, cat, int(limit))
+        except Exception as e:
+            return _err("搜索失败：%s" % e)
+
+    def fc_read(self, table, index, ptype="U16"):
+        try:
+            return FP.read(int(table), int(index), ptype)
+        except Exception as e:
+            return _err("读取失败：%s" % e)
+
+    def fc_read_batch(self, items, limit=40):
+        try:
+            return FP.read_batch(items or [], int(limit))
+        except Exception as e:
+            return _err("批量读取失败：%s" % e)
+
+    def fc_write(self, table, index, ptype, value, name=""):
+        try:
+            return FP.write(int(table), int(index), ptype, value, name or "")
+        except Exception as e:
+            return _err("写入失败：%s" % e)
+
+    def fc_restore(self):
+        try:
+            return FP.restore()
+        except Exception as e:
+            return _err("还原失败：%s" % e)
+
+    def dji_param_status(self):
+        try:
+            return DP.status()
+        except Exception as e:
+            return _err("查询失败：%s" % e)
+
+    def dji_param_info(self):
+        try:
+            return DP.info()
+        except Exception as e:
+            return _err("读取失败：%s" % e)
+
+    def dji_param_install(self):
+        try:
+            return DP.install()
+        except Exception as e:
+            return _err("安装失败：%s" % e)
+
+    def dji_param_launch(self):
+        try:
+            return DP.launch()
+        except Exception as e:
+            return _err("启动失败：%s" % e)
+
+    def dji_param_stop(self):
+        try:
+            return DP.stop()
+        except Exception as e:
+            return _err("关闭失败：%s" % e)
+
+    def pad_set_tuning(self, dz=None, ex=None, thr=None):
+        return GP.set_tuning(dz=dz, ex=ex, thr=thr)
+
+    def pad_selftest(self):
+        try:
+            return GP.selftest()
+        except Exception as e:
+            return _err("自检失败：%s" % e)
+
     def pad_state(self):
         try:
             return _j(GP.state())
         except Exception as e:
             return _err("查询虚拟手柄状态失败: %s" % e)
+
+    # ---------------- 调参 / 固件 ----------------
+    def rc_tune_status(self):
+        return RT.status()
+
+    def rc_tune_set(self, key, value):
+        return RT.set_value(key, value)
+
+    def rc_tune_restore(self):
+        return RT.restore()
+
+    def fw_info(self):
+        return RT.fw_info()
+
+    def fw_check_local(self, path):
+        return RT.fw_check_local(path)
+
+    def pick_firmware(self, path=""):
+        """选固件包并校验。★ 对话框必须回主线程，否则 tkinter 在 HTTP 线程里
+        建 Tk 会让进程直接退出（用户看到「一点就闪退」）。"""
+        if path:
+            r = {"ok": True, "path": path}
+        else:
+            r = E.ui_ask_open_file("选择固件包",
+                                   [("固件包", "*.zip *.bin *.img"), ("全部文件", "*.*")])
+        if not r.get("ok"):
+            return {"ok": False, "why": r.get("why") or "取消"}
+        out = RT.fw_check_local(r["path"])
+        out["path"] = r["path"]
+        return out
 
     def scrcpy_status(self):
         """投屏能力检测。★ 实测本机 app_process 被 DJI ROM 拦截，
@@ -1171,6 +1646,15 @@ esac
         except Exception as e:
             return _err(e)
 
+    def open_url(self, url):
+        try:
+            if not str(url).lower().startswith(("http://", "https://")):
+                return _err("只允许打开 http/https 链接")
+            webbrowser.open(str(url))
+            return _j(ok=True, url=url)
+        except Exception as e:
+            return _err("打开失败：%s" % e)
+
     def open_out_dir(self):
         try:
             E.ensure_out()
@@ -1248,5 +1732,142 @@ esac
             r = E.sh("rm -f /data/local/tmp/*.png /data/local/tmp/*.log "
                      "/data/local/tmp/rc2task.sh 2>/dev/null; echo done")
             return _j({"ok": r.ok})
+        except Exception as e:
+            return _err(e)
+
+    # ---------- 原厂状态恢复：设置 / 套件 / 导航条 ----------
+    def restore_all_status(self):
+        try:
+            return _j({"ok": True,
+                       "settings": RS.settings_info(),
+                       "gms": RS.gms_info(),
+                       "navbar": RS.navbar_info()})
+        except Exception as e:
+            return _err(e)
+
+    def settings_info(self):
+        try:
+            return _j(RS.settings_info())
+        except Exception as e:
+            return _err(e)
+
+    def settings_restore(self):
+        try:
+            return _j(RS.settings_restore())
+        except Exception as e:
+            return _err(e)
+
+    def settings_revert(self):
+        try:
+            return _j(RS.settings_revert())
+        except Exception as e:
+            return _err(e)
+
+    def gms_info(self):
+        try:
+            return _j(RS.gms_info())
+        except Exception as e:
+            return _err(e)
+
+    def gms_install(self, folder=""):
+        try:
+            return _j(RS.gms_install(folder))
+        except Exception as e:
+            return _err(e)
+
+    def gms_pick_dir(self):
+        """挑一个装着三个 apk 的目录"""
+        try:
+            root = tk.Tk()
+            root.withdraw()
+            root.attributes("-topmost", True)
+            d = filedialog.askdirectory(title="选装着 GmsCore/Phonesky/GSF 的目录")
+            root.destroy()
+            return _j({"ok": bool(d), "path": d or ""})
+        except Exception as e:
+            return _err(e)
+
+    def navbar_info(self):
+        try:
+            return _j(RS.navbar_info())
+        except Exception as e:
+            return _err(e)
+
+    def navbar_set(self, height_dp=24):
+        try:
+            return _j(RS.navbar_set(height_dp))
+        except Exception as e:
+            return _err(e)
+
+    # ---------------------------------------------------------- 眼镜投屏
+    def goggles_status(self):
+        try:
+            return _j(GG.status())
+        except Exception as e:
+            return _err(e)
+
+    def goggles_prewarm(self):
+        try:
+            return _j(GG.prewarm())
+        except Exception as e:
+            return _err(e)
+
+    def goggles_open_download(self, key="shramko"):
+        try:
+            info = GG.TOOLS.get(key)
+            if not info:
+                return _j({"ok": False, "msg": "没有这个工具：%s" % key})
+            return _j(GG.open_url(info["url"]))
+        except Exception as e:
+            return _err(e)
+
+    def goggles_open_repo(self, key="shramko"):
+        try:
+            info = GG.TOOLS.get(key)
+            if not info:
+                return _j({"ok": False, "msg": "没有这个工具：%s" % key})
+            return _j(GG.open_url(info["repo"]))
+        except Exception as e:
+            return _err(e)
+
+    def goggles_visor(self):
+        try:
+            return _j(GG.visor())
+        except Exception as e:
+            return _err(e)
+
+    def goggles_open_payload(self):
+        return GG.open_payload()
+
+    def goggles_install(self, key="shramko"):
+        return GG.install(key)
+
+    def goggles_launch(self, key="shramko"):
+        try:
+            return _j(GG.launch(key))
+        except Exception as e:
+            return _err(e)
+
+    # ---------- 眼镜推流：采集 + 编码 + USB 全在我们这边跑 ----------
+
+    def goggles_stream_check(self):
+        return GS.precheck()
+
+    def goggles_stream_status(self):
+        return GS.status()
+
+    def goggles_stream_start(self, display=0, fps=90, bitrate=24,
+                             show_cursor=True, encoder=""):
+        return GS.start(display, fps, bitrate, show_cursor, encoder)
+
+    def goggles_stream_stop(self):
+        return GS.stop()
+
+    def goggles_g3_push(self, payload_file=""):
+        return GS.g3_push(payload_file)
+
+    def goggles_open_dir(self, key="shramko"):
+        try:
+            return _j(GG.open_tool_dir(key))
         except Exception as e:
             return _err(e)

@@ -1,0 +1,25 @@
+<!doctype html><html><head><meta charset="utf-8">
+<link rel="stylesheet" href="/assets/style.css?v=19">
+<link rel="stylesheet" href="/assets/skin.css?v=1">
+<link rel="stylesheet" href="/assets/glass2.css?v=3">
+<link rel="stylesheet" href="/assets/settings.css?v=1">
+</head><body>
+<div class="app"><div class="sidebar"></div><div class="main"><div class="page-wrap">
+<div class="card"><div class="card-title">t</div><div class="stat"><div class="stat-label">a</div><div class="stat-value">1</div></div></div>
+<div class="console glass"><div class="con-body"><div class="ln">x</div></div></div>
+</div></div></div>
+<script>
+setTimeout(function(){
+  function g(sel, prop){ var e=document.querySelector(sel); if(!e) return '-'; var c=getComputedStyle(e); return c[prop]; }
+  var out = {
+    theme: document.documentElement.getAttribute('data-theme'),
+    glassA: getComputedStyle(document.documentElement).getPropertyValue('--glass-a'),
+    cardBg: g('.card','backgroundColor'),
+    cardBf: g('.card','backdropFilter'),
+    statBg: g('.stat','backgroundColor'),
+    conBg: g('.console','backgroundColor'),
+    radius: g('.card','borderRadius')
+  };
+  document.title = 'PROBE ' + JSON.stringify(out);
+}, 500);
+</script></body></html>

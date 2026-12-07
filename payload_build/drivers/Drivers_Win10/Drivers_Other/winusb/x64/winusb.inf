@@ -1,0 +1,81 @@
+;
+;
+; Installs WinUsb
+;
+
+[Version]
+Signature = "$Windows NT$"
+Class     = USBDevice
+ClassGUID = {88BAE032-5A81-49f0-BC3D-A4FF138216D6}
+Provider  = %DEVICE%
+CatalogFile = winusb.cat
+DriverVer=08/02/2023,13.54.20.543
+
+[Manufacturer]
+%DEVICE%=DeviceList,ntamd64
+
+;------------------------------------------------------------------------------
+;  Device list
+;------------------------------------------------------------------------------
+
+[DeviceList]
+%DeviceName%  =USB_Install, USB\VID_2CA3&PID_1004
+%DeviceName%  =USB_Install, USB\VID_0547&PID_1002
+%DeviceName%  =USB_Install, USB\VID_2CA3&PID_1003 
+[DeviceList.ntamd64]
+%DeviceName%  =USB_Install, USB\VID_2CA3&PID_1004
+%DeviceName%  =USB_Install, USB\VID_0547&PID_1002
+%DeviceName%  =USB_Install, USB\VID_2CA3&PID_1003
+
+; ========== Class definition ===========
+
+[ClassInstall32]
+AddReg = ClassInstall_AddReg
+
+[ClassInstall_AddReg]
+HKR,,,,%ClassName%
+HKR,,NoInstallClass,,1
+HKR,,IconPath,%REG_MULTI_SZ%,"%systemroot%\system32\setupapi.dll,-20"
+HKR,,LowerLogoVersion,,5.2
+
+[SourceDisksNames]
+1 = %SourceName%
+
+[SourceDisksFiles]
+winusb0.sys = 1
+
+[DestinationDirs] 
+winusb_file_sys = 10,system32\drivers
+DefaultDestDir = 12
+
+[winusb_file_sys]
+winusb0.sys
+
+[USB_Install] 
+include=winusb.inf
+CopyFiles=winusb_file_sys
+AddReg=USB_Install.AddReg 
+
+[USB_Install.AddReg] 
+HKR,,DeviceInterfaceGUIDs,0x10000,"{9f543223-cede-4fa3-b376-a25ce9a30e74}"
+HKR,,FriendlyName,FLG_ADDREG_TYPE_SZ,"C1"
+
+[USB_Install.Services] 
+AddService=winusb, 0x00000002, DriverService
+
+[DriverService] 
+DisplayName=%ClassName% 
+ServiceType=1
+StartType=3
+ErrorControl=1
+ServiceBinary=%12%\winusb0.sys 
+
+; =================== Strings ===================
+
+[Strings]
+DEVICE = "device-innovations inc."
+ClassName="DEVICE RC USB Driver"
+DeviceName="C1"
+FriendlyName="C1"
+REG_MULTI_SZ = 0x00010000
+SourceName = "Winusb Install Disk"

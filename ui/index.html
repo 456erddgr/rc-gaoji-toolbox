@@ -4,7 +4,13 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>RC 搞机工具箱</title>
-<link rel="stylesheet" href="assets/style.css?v=19">
+<script>/* 先定主题再上样式，避免闪一下 */(function(){try{var t=localStorage.getItem("rc2.theme");if(t!=="light"&&t!=="dark"){t=window.matchMedia&&window.matchMedia("(prefers-color-scheme: light)").matches?"light":"dark";}document.documentElement.setAttribute("data-theme",t);}catch(e){document.documentElement.setAttribute("data-theme","dark");}})();</script>
+<link rel="icon" href="assets/favicon.ico?v=1">
+<link rel="stylesheet" href="assets/style.css?v=20">
+<link rel="stylesheet" href="assets/skin.css?v=2">
+<link rel="stylesheet" href="assets/glass2.css?v=6">
+<link rel="stylesheet" href="assets/settings.css?v=4">
+    <link rel="stylesheet" href="assets/picker.css?v=2">
 </head>
 <body>
 <div id="__err" style="position:fixed;left:0;top:0;right:0;z-index:999999;background:#7a1f1f;color:#fff;font:12px Consolas;padding:6px;display:none;white-space:pre-wrap"></div>
@@ -22,9 +28,9 @@
 
 <div class="titlebar" id="titlebar">
   <div class="tb-left">
-    <span class="logo">RC</span>
+    <span class="logo" title="RC 搞机工具箱"><img class="logo-img" src="assets/favicon.ico?v=1" alt="RC"></span>
     <span class="logo-sub">搞机工具箱</span>
-    <span class="ver">v6.2</span>
+    <span class="ver">v6.27</span>
   </div>
   <div class="tb-center">
     <div class="dev-badge" id="devBadge">
@@ -66,6 +72,11 @@
 <div class="rz rz-sw" data-edge="sw"></div>
 
 
-<script src="assets/app.js?v=19"></script>
+<script src="assets/dialog.js?v=2"></script>
+<script src="assets/picker.js?v=2"></script>
+  <script src="assets/glass2.js?v=2"></script>
+<script src="assets/settings.js?v=4"></script>
+<script src="assets/skin.js?v=2"></script>
+<script src="assets/app.js?v=23"></script>
 </body>
 </html>

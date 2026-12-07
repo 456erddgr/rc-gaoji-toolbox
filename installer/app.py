@@ -22,7 +22,7 @@ import tkinter as tk
 from tkinter import filedialog
 
 APP_NAME = "RC 搞机工具箱"
-APP_VER = "6.2"
+APP_VER = "6.27"
 AUTHOR = "软糖布丁"
 EXE_NAME = "RCGaojiToolbox.exe"          # 安装后的 ASCII 文件名
 UNINST_NAME = "卸载 RC 搞机工具箱.bat"
@@ -36,6 +36,7 @@ TXT2 = "#a1a1a6"
 TXT3 = "#6e6e73"
 ACCENT = "#0a84ff"
 GREEN = "#30d158"
+WARN = "#ffb020"
 RED = "#ff453a"
 
 DISCLAIMER = """【第一部分 · 这是什么】
@@ -503,6 +504,142 @@ class App:
     def _status(self, text, frac=None):
         self._ui(self._status_now, text, frac)
 
+    # ---------- 驱动准备（ViGEmBus：虚拟手柄必需） ----------
+    def _vigem_state(self):
+        """返回 'ok' / 'missing'。用 sc query 判断 ViGEmBus 服务是否存在。"""
+        try:
+            r = subprocess.run(["sc", "query", "ViGEmBus"], capture_output=True,
+                               text=True, encoding="gbk", errors="replace",
+                               timeout=8, creationflags=0x08000000)
+            out = (r.stdout or "") + (r.stderr or "")
+            if "1060" in out or "指定的服务未安装" in out or "does not exist" in out:
+                return "missing"
+            if "RUNNING" in out or "STOPPED" in out or "START_PENDING" in out:
+                return "ok"
+            return "missing" if r.returncode != 0 else "ok"
+        except Exception:
+            return "missing"
+
+    def _install_driver(self, say):
+        """内置驱动优先：payload/ViGEmBus_Setup.exe；没有就提示下载。返回 (ok, msg)"""
+        st = self._vigem_state()
+        if st == "ok":
+            return True, "ViGEmBus 驱动已安装"
+        say("检测到未安装 ViGEmBus 驱动")
+        cand = [os.path.join(res_dir(), "payload", "ViGEmBus_Setup.exe"),
+                os.path.join(res_dir(), "ViGEmBus_Setup.exe"),
+                os.path.join(os.path.dirname(sys.executable), "ViGEmBus_Setup.exe")]
+        exe = next((c for c in cand if os.path.isfile(c)), None)
+        if not exe:
+            return False, ("未内置 ViGEmBus 驱动安装包。虚拟手柄需要它；"
+                           "可到 https://github.com/nefarius/ViGEmBus/releases 下载安装后重开本工具。")
+        say("正在静默安装 ViGEmBus 驱动（可能弹出 UAC，请允许）…")
+        try:
+            subprocess.run([exe, "/S"], timeout=180, creationflags=0x08000000)
+        except Exception as e:
+            return False, "驱动安装失败：%s" % e
+        ok = self._vigem_state() == "ok"
+        return ok, ("驱动安装完成" if ok else "驱动安装后仍未检测到 ViGEmBus 服务，请手动确认")
+
+    def _edge_state(self):
+        """打开界面要用 Edge（Chromium）。返回 "ok" / "missing"。"""
+        try:
+            import winreg
+            for root in (winreg.HKEY_LOCAL_MACHINE, winreg.HKEY_CURRENT_USER):
+                try:
+                    k = winreg.OpenKey(root, r"SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\msedge.exe")
+                    p, _ = winreg.QueryValueEx(k, "")
+                    if p and os.path.isfile(p.replace('"', "")):
+                        return "ok"
+                except Exception:
+                    pass
+            for c in (r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
+                      r"C:\Program Files\Microsoft\Edge\Application\msedge.exe"):
+                if os.path.isfile(c):
+                    return "ok"
+        except Exception:
+            pass
+        return "missing"
+
+    def _components(self):
+        """装完之后到底"全不全"，逐项给出结论。"""
+        items = []
+        link = getattr(self, "link", "")
+        items.append(("主程序", bool(link and os.path.isfile(link)),
+                      "已安装" if link and os.path.isfile(link) else "复制失败"))
+        vg = self._vigem_state() == "ok"
+        items.append(("ViGEmBus 虚拟手柄驱动", vg,
+                      "已安装（虚拟手柄可用）" if vg else "未安装，虚拟手柄不可用"))
+        dj = getattr(self, "dji_ok", None)
+        if dj is None:
+            items.append(("DJI 航拍驱动", False, "未尝试"))
+        else:
+            items.append(("DJI 航拍驱动", bool(dj), getattr(self, "dji_msg", "")[:120]))
+        ed = self._edge_state() == "ok"
+        items.append(("Microsoft Edge（界面内核）", ed,
+                      "已检测到" if ed else "没找到，界面打不开——请先装 Edge"))
+        return items
+
+    def _is_admin(self):
+        try:
+            import ctypes
+            return bool(ctypes.windll.shell32.IsUserAnAdmin())
+        except Exception:
+            return False
+
+    def _install_dji_drivers(self, say, target):
+        """把内置的 DJI 航拍驱动用 pnputil 静默装上。
+        返回 (ok, msg)。没管理员权限就如实说需要管理员。"""
+        import glob
+        import shutil
+        src = os.path.join(res_dir(), "payload", "drivers", "Drivers_Win10")
+        if not os.path.isdir(src):
+            return False, "安装包里没有航拍驱动（跳过）"
+        dst = os.path.join(target, "drivers", "Drivers_Win10")
+        try:
+            if not os.path.isdir(dst):
+                shutil.copytree(src, dst)
+        except Exception as e:
+            return False, "驱动文件复制失败：%s" % e
+        if not self._is_admin():
+            return False, "驱动已解压到 drivers\\Drivers_Win10，但装驱动需要管理员：右键本安装程序「以管理员身份运行」"
+        infs = glob.glob(os.path.join(dst, "**", "*.inf"), recursive=True)
+        infs = [i for i in infs if "x86" not in i.lower()]
+        if not infs:
+            return False, "驱动目录里没找到 .inf"
+        okn = 0
+        fail = []
+        for i, inf in enumerate(infs, 1):
+            say("安装航拍驱动 %d/%d …" % (i, len(infs)))
+            try:
+                r = subprocess.run(["pnputil", "/add-driver", inf, "/install"],
+                                   capture_output=True, timeout=120,
+                                   creationflags=0x08000000)
+                if r.returncode == 0:
+                    okn += 1
+                else:
+                    fail.append(os.path.basename(inf))
+            except Exception:
+                fail.append(os.path.basename(inf))
+        if fail:
+            return okn > 0, "航拍驱动 %d/%d 成功，失败：%s" % (okn, len(infs), ", ".join(fail[:3]))
+        return True, "航拍驱动 %d 个全部安装成功" % okn
+
+    def _fix_drivers(self):
+        """提权重启自己跑 --drivers"""
+        target = (self.target.get().strip() or default_dir())
+        exe = sys.executable if getattr(sys, "frozen", False) else sys.argv[0]
+        try:
+            import ctypes
+            params = '--drivers "%s"' % target
+            r = ctypes.windll.shell32.ShellExecuteW(None, "runas", exe, params, target, 1)
+            if int(r) <= 32:
+                self._say("!! 提权被拒绝（UAC 取消），请在右键菜单里选「以管理员身份运行」")
+                return
+            self._say("已用管理员身份打开驱动安装，装完回来点「完成」")
+        except Exception as e:
+            self._say("!! 提权失败: %s" % e)
+
     def _do_install(self):
         try:
             dst_dir = self.target.get().strip() or default_dir()
@@ -540,6 +677,21 @@ class App:
             ok2 = self._shortcut(dst_exe, "startmenu")
             self._say("桌面快捷方式: %s" % ("成功" if ok1 else "失败"))
             self._say("开始菜单快捷方式: %s" % ("成功" if ok2 else "失败"))
+
+            self._status("检查驱动…", 0.88)
+            okd, msgd = self._install_driver(self._say_now)
+            okj, msgj = False, "未执行"
+            try:
+                okj, msgj = self._install_dji_drivers(self._say_now, dst_dir)
+                msgd = (msgd or '') + ' · ' + msgj
+            except Exception as ej:
+                msgj = str(ej)
+                self._say("航拍驱动异常: " + msgj)
+            self.dji_ok = okj
+            self.dji_msg = msgj
+            self._say(("驱动: " if okd else "驱动提示: ") + msgd)
+            self.drv_msg = msgd
+            self.drv_need_admin = ('管理员' in (msgd or ''))
 
             self._status("完成", 1.0)
             self.link = dst_exe
@@ -609,6 +761,31 @@ if (Test-Path $lnk) { Write-Output 'OK' } else { Write-Output 'FAIL' }
                  font=("Microsoft YaHei UI", 12, "bold")).pack(fill="x")
         tk.Label(box, text=getattr(self, "link", ""), bg=CARD, fg=TXT3,
                  anchor="w", font=("Segoe UI", 9)).pack(fill="x", pady=(4, 0))
+        dm = getattr(self, "drv_msg", "")
+        if dm:
+            tk.Label(box, text=dm, bg=CARD, fg=TXT2, anchor="w",
+                     wraplength=520, justify="left",
+                     font=("Microsoft YaHei UI", 9)).pack(fill="x", pady=(6, 0))
+
+        # 组件清单：装完到底全不全，一项一项说清楚
+        try:
+            comp = tk.Frame(self.right, bg=CARD, highlightbackground=LINE, highlightthickness=1)
+            comp.pack(fill="x", pady=(14, 0))
+            tk.Label(comp, text="组件检查", bg=CARD, fg=TXT, anchor="w",
+                     font=("Microsoft YaHei UI", 10, "bold")).pack(fill="x", padx=16, pady=(12, 6))
+            for name, ok, note in self._components():
+                row = tk.Frame(comp, bg=CARD)
+                row.pack(fill="x", padx=16, pady=2)
+                tk.Label(row, text=("✓" if ok else "!"), bg=CARD,
+                         fg=(GREEN if ok else WARN), anchor="w", width=2,
+                         font=("Microsoft YaHei UI", 10, "bold")).pack(side="left")
+                tk.Label(row, text=name, bg=CARD, fg=TXT2, anchor="w",
+                         font=("Microsoft YaHei UI", 9)).pack(side="left")
+                tk.Label(row, text=note, bg=CARD, fg=TXT3, anchor="e",
+                         font=("Microsoft YaHei UI", 9)).pack(side="right")
+            tk.Frame(comp, bg=CARD, height=8).pack(fill="x")
+        except Exception as e:
+            self._say("组件检查渲染失败: %s" % e)
 
         cb = tk.Checkbutton(self.right, text="  立即启动 RC 搞机工具箱",
                             variable=self.launch_after, bg=BG, fg=TXT2,
@@ -627,7 +804,11 @@ if (Test-Path $lnk) { Write-Output 'OK' } else { Write-Output 'FAIL' }
             tk.Label(tips, text=line, bg=BG, fg=TXT3, anchor="w",
                      font=("Microsoft YaHei UI", 9)).pack(fill="x")
 
-        self._bottom([("完成", self._finish, "solid", ACCENT)])
+        extra = []
+        if getattr(self, "drv_need_admin", False):
+            extra.append(("以管理员安装航拍驱动", self._fix_drivers, "ghost", TXT))
+        extra.append(("完成", self._finish, "solid", ACCENT))
+        self._bottom(extra)
 
     def _finish(self):
         if self.launch_after.get():
@@ -654,8 +835,64 @@ if (Test-Path $lnk) { Write-Output 'OK' } else { Write-Output 'FAIL' }
         self.root.mainloop()
 
 
+def _self_elevate():
+    """双击运行时自动提权：驱动要管理员才装得上。
+    --silent（自动化）和 --no-elevate 不弹 UAC，保证脚本能跑。"""
+    try:
+        import ctypes
+        if ctypes.windll.shell32.IsUserAnAdmin():
+            return True
+        if "--silent" in sys.argv or "--no-elevate" in sys.argv or "--drivers" in sys.argv:
+            return False
+        exe = sys.executable if getattr(sys, "frozen", False) else sys.argv[0]
+        params = " ".join('"%s"' % a for a in sys.argv[1:] if a != "--no-elevate")
+        r = ctypes.windll.shell32.ShellExecuteW(None, "runas", exe, params or None, None, 1)
+        return bool(int(r) > 32)
+    except Exception:
+        return False
+
+
 def main():
     # 静默安装：RC搞机工具箱-安装程序.exe --silent [目标目录]
+    def _elevate(extra_args):
+        """以管理员身份重新启动本程序（UAC），用于装驱动"""
+        try:
+            import ctypes
+            exe = sys.executable if getattr(sys, "frozen", False) else sys.argv[0]
+            params = " ".join('"%s"' % a for a in extra_args)
+            r = ctypes.windll.shell32.ShellExecuteW(None, "runas", exe, params, None, 1)
+            return int(r) > 32
+        except Exception:
+            return False
+
+    # 双击运行时先要管理员（装驱动要用），提权成功后由新进程继续
+    if "--drivers" not in sys.argv and "--silent" not in sys.argv:
+        if _self_elevate():
+            return
+
+    # 只装驱动（提权后调用）：RC搞机工具箱-安装程序.exe --drivers [目标目录]
+    if "--drivers" in sys.argv:
+        args = [a for a in sys.argv[1:] if not a.startswith("--")]
+        target = args[0] if args else default_dir()
+        print("drivers mode, target:", target)
+        app = App()
+        try:
+            okj, msgj = app._install_dji_drivers(print, target)
+            print("dji drivers:", okj, msgj)
+        except Exception as e:
+            print("dji drivers failed:", e)
+        try:
+            okv, msgv = app._install_driver(print)
+            print("vigembus:", okv, msgv)
+        except Exception as e:
+            print("vigembus failed:", e)
+        try:
+            app.root.destroy()
+        except Exception:
+            pass
+        print("DRIVERS DONE")
+        return
+
     if "--silent" in sys.argv:
         args = [a for a in sys.argv[1:] if not a.startswith("--")]
         target = args[0] if args else default_dir()
@@ -677,6 +914,17 @@ def main():
             f.write("pause\r\n")
         print("uninstall:", bat)
         app = App()
+        # silent drivers: 拷驱动 + 尝试静默安装（无管理员权限时如实提示）
+        try:
+            okj, msgj = app._install_dji_drivers(print, target)
+            print("dji drivers:", okj, msgj)
+        except Exception as e:
+            print("dji drivers failed:", e)
+        try:
+            okv, msgv = app._install_driver(print)
+            print("vigembus:", okv, msgv)
+        except Exception as e:
+            print("vigembus failed:", e)
         print("desktop lnk:", app._shortcut(dst, "desktop"))
         print("startmenu lnk:", app._shortcut(dst, "startmenu"))
         try:
