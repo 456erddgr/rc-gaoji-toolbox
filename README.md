@@ -46,14 +46,30 @@ Android 设备进行管理，所有操作在本机执行，不依赖远程服务
 | --- | --- | --- |
 | DJI RC | RM330 | 已验证 |
 | DJI RC 2 | rc331 | 已验证 |
+| DJI RC Pro | RM510 | 适配中 |
+| DJI RC Pro 2 | RM510B | 适配中 |
+| DJI RC Plus | RM700 | 适配中 |
+| DJI RC Plus 2 | RM700B | 适配中 |
+| DJI RC 2 Pro | RC331B | 适配中 |
+| DJI RC Plus 3 | RM700C | 适配中 |
 
-其它运行 Android 的 DJI 带屏遥控器可尝试连接；功能可用性取决于设备权限，缺失项会在界面中标注。
+上述机型均运行 Android，具备 ADB 通道，可执行备份、应用管理、投屏与参数读写。分区布局、系统
+分区路径与部分系统能力（如壁纸服务、导航栏实现）存在机型差异，程序按机型探测后启用对应模块，
+不适用的功能会在界面中标注为不可用，不会中断其它操作。
 
 运行环境：Windows 10 1809 及以上，需安装 ADB 驱动。
 
 ## 安装
 
-从 [Releases](https://github.com/456erddgr/rc-gaoji-toolbox/releases/latest) 获取安装包，安装后直接运行。
+从 [Releases](https://github.com/456erddgr/rc-gaoji-toolbox/releases/latest) 获取发布包，三种形态按需选择：
+
+| 文件 | 用途 |
+| --- | --- |
+| `Setup.exe` | 安装版，写入开始菜单与卸载项，适合长期使用 |
+| `-6.28.exe` | 便携版，单文件，双击即运行，不写入系统目录 |
+| `-Bundle.zip` | 上述两者合并的压缩包，体积小于分别下载之和，适合转存与离线分发 |
+
+安装版在首次启动时解压运行库到程序目录，解压过程约数秒。
 
 从源码运行：
 
