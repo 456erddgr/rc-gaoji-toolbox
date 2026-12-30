@@ -40,7 +40,10 @@ SCRCPY = os.path.join(SCRCPY_DIR, "scrcpy.exe")
 OUT = os.path.join(APPDIR, "out")
 
 SU = "/debug_ramdisk/su"
-SU_FALLBACKS = [SU, "/data/adb/magisk/su", "/system/bin/su"]
+# Magisk 用 /debug_ramdisk/su；KernelSU / APatch 的 su 在各自目录。
+# 旧版只认 Magisk，朋友装的是 APatch/KernelSU 时 root 流程会直接判「没有 su」。
+SU_FALLBACKS = [SU, "/data/adb/magisk/su", "/data/adb/ksu/bin/su",
+                "/data/adb/ap/bin/su", "/system/bin/su", "/system/xbin/su"]
 
 NO_WINDOW = 0x08000000 if os.name == "nt" else 0
 

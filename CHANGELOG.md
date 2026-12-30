@@ -1,3 +1,12 @@
+## v6.29 修复刷 Root 的 boot 检测与 Fastboot 支持
+
+- 修复「提取 boot 镜像」显示检测不到 boot：by-name 路径不再写死，自动探测全部候选路径，
+  兼容符号链接与直接块设备节点；当前槽位（boot_a / boot_b）自动识别，不再固定先取 boot_a。
+- 刷 Root 页面现在同时支持 **ADB+root** 与 **Fastboot**：Fastboot 模式下可检查环境、校验补丁、
+  刷入和恢复备份；提取 boot 先尝试 `fastboot fetch`，机型不支持时给出明确提示并保留已有备份。
+- su 探测补齐 KernelSU / APatch 路径；补丁镜像选择改走内置文件选择器，并修复选择补丁时的校验提示。
+- 刷入前必做分区大小校验，Fastboot 不支持自动备份时会明确提醒风险。
+
 ## v6.28 G3 实时画面（自己写的接收端）
 
 - 新增 `app/vendor/g3live/`：**用 Python 重写了 G3 的 USB 网口收流协议**（握手包、分片重组、ACK、

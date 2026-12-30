@@ -55,7 +55,7 @@ class Api:
 
     # ---- 基础 ----
     def hello(self):
-        return _j({"name": "RC 搞机工具箱", "ver": "6.28", "author": "软糖布丁"})
+        return _j({"name": "RC 搞机工具箱", "ver": "6.29", "author": "软糖布丁"})
 
     def has_agreed(self):
         return _j({"agreed": os.path.isfile(AGREE_FILE)})
@@ -353,14 +353,175 @@ class Api:
     #   4) 校验大小后 dd 刷入 boot 分区
     # 这样不依赖设备端 magiskboot，兼容所有 Magisk 版本。
 
+    def _adb_slot(self):
+        """当前活动槽位（a / b）。读不到返回空串。"""
+        try:
+            r = E.adb_shell("getprop ro.boot.slot_suffix", timeout=8)
+            s = (r.out or "").strip().lower().lstrip("_")
+            if s in ("a", "b"):
+                return s
+            r = E.adb_shell("getprop ro.boot.slot", timeout=8)
+            s = (r.out or "").strip().lower().lstrip("_")
+            if s in ("a", "b"):
+                return s
+        except Exception:
+            pass
+        return ""
+
+    def _adb_boot_names(self):
+        """boot 分区名按优先级排序：当前槽优先，其次不带槽的 boot，最后才是另一个槽。"""
+        slot = self._adb_slot()
+        names = []
+        if slot:
+            names.append("boot_" + slot)
+        for n in ("boot", "boot_a", "boot_b"):
+            if n not in names:
+                names.append(n)
+        return names
+
+    def _adb_byname_dirs(self):
+        """by-name 目录候选：让 devices 模块先探测，再把已知候选放后面兜底。"""
+        dirs = []
+        try:
+            d = D.byname_dir(refresh=True)
+            if d:
+                dirs.append(d)
+        except Exception:
+            pass
+        for d in D.BYNAME_CANDIDATES:
+            if d not in dirs:
+                dirs.append(d)
+        return dirs
+
+    def _adb_block_size(self, blk):
+        if not blk:
+            return 0
+        r = E.sh("blockdev --getsize64 %s 2>/dev/null" % blk, timeout=12)
+        txt = (r.out or "").strip()
+        if not txt.isdigit():
+            r = E.adb_shell("blockdev --getsize64 %s 2>/dev/null" % blk, timeout=12)
+            txt = (r.out or "").strip()
+        return int(txt) if txt.isdigit() else 0
+
     def _boot_block(self):
-        for name in ("boot_a", "boot", "boot_b"):
-            r = E.sh("ls -l /dev/block/bootdevice/by-name/%s 2>/dev/null" % name)
-            if r.ok and "->" in (r.out or ""):
-                tgt = r.out.split("->")[-1].strip()
-                if tgt.startswith("/dev/block"):
-                    return name, tgt
+        """返回 (分区名, 真实块设备)。
+        以前只认 /dev/block/bootdevice/by-name 且固定先取 boot_a：
+        - 换了 by-name 路径就报「找不到 boot 分区」；
+        - RC2 实际跑在 B 槽，先取 boot_a 会拿到另一个槽的镜像。
+        现在按当前槽排序 + 遍历全部候选目录，并兼容符号链接 / 直接块节点。"""
+        if not E.device_serial():
+            return None, None
+        su = E.find_su()
+        names = self._adb_boot_names()
+        for d in self._adb_byname_dirs():
+            for name in names:
+                p = "%s/%s" % (d, name)
+                cmd = (
+                    "if [ -e '%s' ]; then "
+                    "t=$(readlink -f '%s' 2>/dev/null); "
+                    "if [ -z \"$t\" ]; then "
+                    "t=$(ls -l '%s' 2>/dev/null | sed -n 's/.*-> //p'); "
+                    "fi; "
+                    "[ -z \"$t\" ] && t='%s'; "
+                    "echo \"$t\"; fi" % (p, p, p, p)
+                )
+                r = E.sh(cmd, timeout=12) if su else E.adb_shell(cmd, timeout=12)
+                for line in (r.out or "").splitlines():
+                    line = line.strip()
+                    if not line:
+                        continue
+                    m = re.search(r"/dev/block/\S+", line)
+                    if m:
+                        return name, m.group(0)
+                    break
         return None, None
+
+    def _fastboot_device(self):
+        """返回 fastboot 里的设备序列号；没有返回空串。"""
+        try:
+            r = E._run([E.FASTBOOT, "devices"], timeout=8)
+            for line in (r.out or "").splitlines():
+                line = line.strip()
+                if not line or line.lower().startswith("fastboot:") or "error" in line.lower():
+                    continue
+                parts = line.split()
+                if parts:
+                    return parts[0]
+        except Exception:
+            pass
+        return ""
+
+    def _fb_getvar(self, var):
+        """fastboot getvar 的值（fastboot 把输出打到 stderr）。"""
+        try:
+            r = E._run([E.FASTBOOT, "getvar", var], timeout=10)
+            text = (r.out or "") + "\n" + (r.err or "")
+            needle = var.lower() + ":"
+            for line in text.splitlines():
+                s = line.strip()
+                if s.lower().startswith(needle):
+                    return s[len(var) + 1:].strip()
+        except Exception:
+            pass
+        return ""
+
+    def _fb_boot_name(self):
+        """fastboot 下确定当前槽位的 boot 分区名；返回 (name, 错误说明)。"""
+        slot = self._fb_getvar("current-slot").strip().lower().lstrip("_")
+        if slot in ("a", "b"):
+            return "boot_" + slot, ""
+        hs = self._fb_getvar("has-slot:boot").strip().lower()
+        slots = self._fb_getvar("slot-suffixes").strip()
+        if slots and "," not in slots:
+            s = slots.lstrip("_").lower()
+            if s in ("a", "b"):
+                return "boot_" + s, ""
+        if hs in ("yes", "true") or "," in slots:
+            return "", ("Fastboot 里读不到当前活动槽位（current-slot 未返回），"
+                        "无法确定该读/刷哪个 boot（boot_a 还是 boot_b）。")
+        return "boot", ""
+
+    def _fb_part_size(self, name):
+        v = (self._fb_getvar("partition-size:" + name) or "").strip()
+        if not v:
+            return 0
+        try:
+            if v.lower().startswith("0x"):
+                n = int(v, 16)
+            else:
+                n = int(v)
+            return n if n > 0 else 0
+        except Exception:
+            return 0
+
+    def _boot_target(self):
+        """统一返回当前连接方式和 boot 目标（ADB root 或 Fastboot）。"""
+        dev = E.device_serial()
+        if dev:
+            su = E.find_su()
+            name, blk = self._boot_block()
+            size = self._adb_block_size(blk) if blk else 0
+            if not blk:
+                return {"ok": False, "mode": "adb", "serial": dev, "su": su or "",
+                        "name": "", "block": "", "size": 0,
+                        "err": "ADB 已连上，但找不到 boot 分区（by-name 路径没命中，或当前没有 root 读不到）。"}
+            if not su:
+                return {"ok": False, "mode": "adb", "serial": dev, "su": "",
+                        "name": name, "block": blk, "size": size,
+                        "err": "设备已连上，但没有可用的 su（请先在设备上打开 root 并授权本工具）。"}
+            return {"ok": True, "mode": "adb", "serial": dev, "su": su,
+                    "name": name, "block": blk, "size": size}
+        fb = self._fastboot_device()
+        if fb:
+            name, why = self._fb_boot_name()
+            if not name:
+                return {"ok": False, "mode": "fastboot", "serial": fb, "su": "",
+                        "name": "", "block": "", "size": 0, "err": why}
+            return {"ok": True, "mode": "fastboot", "serial": fb, "su": "",
+                    "name": name, "block": "", "size": self._fb_part_size(name)}
+        return {"ok": False, "mode": "none", "serial": "", "su": "",
+                "name": "", "block": "", "size": 0,
+                "err": "未检测到设备。请用 USB 线把遥控器连到电脑（系统 ADB 模式，或 Fastboot 模式）。"}
 
     def _backup_dir(self):
         bk = os.path.join(app_dir(), "out", "backup")
@@ -375,50 +536,70 @@ class Api:
             return False
 
     def _pull_boot_to(self, dst):
-        """把当前 boot 分区读出来存到 dst（电脑路径）"""
-        name, blk = self._boot_block()
-        if not blk:
-            return None, "找不到 boot 分区"
-        if not E.find_su():
-            return None, "需要 root 才能读取 boot 分区"
-        cmd = [E.ADB, "exec-out", E.find_su(), "-c",
-               "dd if=%s bs=4096 2>/dev/null" % blk]
+        """把当前 boot 分区读出来存到 dst（电脑路径）。
+        ADB(root) 用 dd；Fastboot 模式尝试 fastboot fetch（需要 bootloader 支持）。"""
+        t = self._boot_target()
+        if not t.get("ok"):
+            return None, t.get("err") or "找不到 boot 分区"
         try:
-            with open(dst, "wb") as f:
-                subprocess.run(cmd, stdout=f, stderr=subprocess.PIPE,
-                               timeout=420,
-                               creationflags=0x08000000 if os.name == "nt" else 0)
-        except Exception as e:
-            return None, "读取失败：%s" % e
-        size = os.path.getsize(dst) if os.path.isfile(dst) else 0
-        return (dst if size > 524288 else None), "%d 字节" % size
+            if os.path.exists(dst):
+                os.remove(dst)
+        except Exception:
+            pass
+        if t["mode"] == "fastboot":
+            r = E._run([E.FASTBOOT, "fetch", t["name"], dst], timeout=600)
+            if not r.ok:
+                msg = (r.text() or "").strip()
+                low = msg.lower()
+                if "unknown command" in low or "not support" in low or "not supported" in low:
+                    why = ("该设备的 Fastboot 不支持读取分区（fetch 不可用）。"
+                           "请重启回系统，在 ADB+root 模式下点「提取 boot 镜像」，"
+                           "或从官方固件包里取 boot.img。")
+                else:
+                    why = "Fastboot 提取失败：" + (msg[-240:] or "无输出")
+                return None, why
+            size = os.path.getsize(dst) if os.path.isfile(dst) else 0
+            if size <= 524288:
+                return None, "Fastboot fetch 没有读到有效镜像（%d 字节）" % size
+            return dst, "%d 字节（%s，Fastboot）" % (size, t["name"])
+        if t["mode"] == "adb":
+            su = t.get("su") or E.find_su()
+            if not su:
+                return None, "需要 root 才能读取 boot 分区"
+            blk = t["block"]
+            cmd = [E.ADB, "exec-out", su, "-c",
+                   "dd if=%s bs=4096 2>/dev/null" % blk]
+            try:
+                with open(dst, "wb") as f:
+                    subprocess.run(cmd, stdout=f, stderr=subprocess.PIPE,
+                                   timeout=420,
+                                   creationflags=0x08000000 if os.name == "nt" else 0)
+            except Exception as e:
+                return None, "读取失败：%s" % e
+            size = os.path.getsize(dst) if os.path.isfile(dst) else 0
+            return (dst if size > 524288 else None), "%d 字节" % size
+        return None, t.get("err") or "未检测到设备"
 
     def root_env(self):
-        dev = E.device_serial()
-        if not dev:
-            return _j({"ok": False,
-                       "msg": "未检测到设备。请用 USB 线把遥控器连到电脑（要能传数据）"})
-        su = E.find_su()
-        if not su:
-            return _j({"ok": False, "msg": "设备上没有可用的 su"})
-        name, blk = self._boot_block()
-        size = 0
-        if blk:
-            rs = E.sh("blockdev --getsize64 %s 2>/dev/null" % blk)
-            try:
-                size = int((rs.out or "0").strip())
-            except Exception:
-                size = 0
-        mv = E.sh("/data/adb/magisk/magisk -v 2>/dev/null")
+        t = self._boot_target()
+        if not t.get("ok"):
+            return _j({"ok": False, "msg": t.get("err") or "未检测到设备",
+                       "mode": t.get("mode") or "none"})
+        dev = t.get("serial") or E.device_serial() or ""
+        mv = ""
+        if t["mode"] == "adb":
+            rr = E.sh("/data/adb/magisk/magisk -v 2>/dev/null")
+            mv = (rr.out or "").strip()
         bk = self._backup_dir()
         files = []
         for f in sorted(os.listdir(bk), reverse=True):
             if f.endswith(".img"):
                 files.append({"name": f,
                               "size": os.path.getsize(os.path.join(bk, f))})
-        return _j({"ok": True, "device": dev, "su": su,
-                   "magisk_ver": (mv.out or "").strip(),
-                   "boot_name": name, "boot_block": blk, "boot_size": size,
+        return _j({"ok": True, "device": dev, "mode": t["mode"],
+                   "su": t.get("su") or "", "magisk_ver": mv,
+                   "boot_name": t["name"], "boot_block": t.get("block") or "",
+                   "boot_size": t.get("size") or 0,
                    "backup_dir": bk, "backups": files[:10],
                    "state": self._root_state})
 
@@ -426,9 +607,12 @@ class Api:
 
     def root_extract(self):
         """第 1 步：提取当前 boot 镜像（同时留一份备份）"""
+        t = self._boot_target()
+        if not t.get("ok"):
+            return _j({"ok": False, "msg": "提取失败：" + (t.get("err") or "找不到 boot 分区")})
         bk = self._backup_dir()
         stamp = time.strftime("%Y%m%d_%H%M%S")
-        name = (self._boot_block()[0] or "boot")
+        name = t.get("name") or "boot"
         dst = os.path.join(bk, "%s_%s.img" % (name, stamp))
         path, info = self._pull_boot_to(dst)
         if not path:
@@ -447,7 +631,7 @@ class Api:
             f.write(sha)
         self._root_state["backup"] = path
         return _j({"ok": True, "file": path, "size": os.path.getsize(path),
-                   "sha256": sha,
+                   "sha256": sha, "partition": name, "mode": t["mode"],
                    "next": "把这个文件传到遥控器（或用微信/QQ传），"
                            "打开 Magisk App → 安装 → 选择并修补一个文件 → "
                            "选中它，等它生成 magisk_patched-xxxxx.img"})
@@ -462,19 +646,28 @@ class Api:
         if not r.get("ok"):
             return _j({"ok": False, "msg": r.get("why") or "已取消"})
         p = r["path"]
+        if not os.path.isfile(p):
+            return _j({"ok": False, "msg": "找不到所选文件：%s" % p})
         size = os.path.getsize(p)
-        _, blk = self._boot_block()
-        block = 0
-        if blk:
-            rs = E.sh("blockdev --getsize64 %s 2>/dev/null" % blk)
-            try:
-                block = int((rs.out or "0").strip())
-            except Exception:
-                block = 0
+        t = self._boot_target()
+        block = t.get("size") or 0
+        if not block and t.get("mode") == "adb" and t.get("block"):
+            block = self._adb_block_size(t["block"])
+        if not t.get("ok"):
+            return _j({"ok": False, "file": p, "size": size, "block_size": 0,
+                       "mode": t.get("mode") or "none",
+                       "msg": "暂时无法校验镜像大小：" + (t.get("err") or "未检测到设备")})
+        if not block:
+            return _j({"ok": False, "file": p, "size": size, "block_size": 0,
+                       "mode": t.get("mode") or "none",
+                       "partition": t.get("name") or "",
+                       "msg": "读不到当前 boot 分区大小，无法校验，请先点「检查环境」"})
         ok = (size == block) if block else True
         if ok:
             self._root_state["patched"] = p
         return _j({"ok": ok, "file": p, "size": size, "block_size": block,
+                   "mode": t.get("mode") or "none",
+                   "partition": t.get("name") or "",
                    "msg": "镜像大小正确，可以刷入" if ok else
                           "镜像大小 %d 与分区 %d 不一致，请确认选的是正确的补丁文件"
                           % (size, block)})
@@ -484,28 +677,51 @@ class Api:
         src = path or self._root_state.get("patched")
         if not src or not os.path.isfile(src):
             return _err("还没有选择补丁镜像，请先点「选择补丁镜像」")
-        name, blk = self._boot_block()
-        if not blk:
-            return _err("找不到 boot 分区")
-        rsz = E.sh("blockdev --getsize64 %s 2>/dev/null" % blk)
-        try:
-            block = int((rsz.out or "0").strip())
-        except Exception:
-            block = 0
+        t = self._boot_target()
+        if not t.get("ok"):
+            return _err(t.get("err") or "找不到 boot 分区")
+        name = t.get("name") or "boot"
+        block = t.get("size") or 0
+        if not block and t.get("mode") == "adb" and t.get("block"):
+            block = self._adb_block_size(t["block"])
+        if not block:
+            return _j({"ok": False,
+                       "msg": "读不到 %s 的分区大小，无法校验镜像，已拒绝刷入（防止变砖）。" % name})
         size = os.path.getsize(src)
         if block and size != block:
             return _j({"ok": False,
                        "msg": "镜像大小 %d ≠ 分区大小 %d，已拒绝刷入（防止变砖）"
                               % (size, block)})
-        if not self._root_state.get("backup"):
+        backup = self._root_state.get("backup")
+        if not backup or not os.path.isfile(backup):
             bk = self._backup_dir()
             stamp = time.strftime("%Y%m%d_%H%M%S")
             dst = os.path.join(bk, "auto_before_flash_%s.img" % stamp)
             got, info = self._pull_boot_to(dst)
-            if not got:
+            if got:
+                backup = got
+                self._root_state["backup"] = got
+            elif t["mode"] == "adb":
                 return _j({"ok": False,
                            "msg": "刷入前自动备份失败（" + info + "），已中止"})
-            self._root_state["backup"] = got
+            else:
+                try:
+                    os.remove(dst)
+                except Exception:
+                    pass
+        if t["mode"] == "fastboot":
+            r = E._run([E.FASTBOOT, "flash", name, src], timeout=900)
+            out = (r.text() or "")[-500:]
+            if not r.ok:
+                return _j({"ok": False, "msg": "Fastboot 刷入失败：" +
+                           (out[-240:] or "无输出"), "detail": out})
+            extra = "" if backup else "（Fastboot 无法自动备份，请确认你有原厂 boot 备份）"
+            return _j({"ok": True,
+                       "msg": "已通过 Fastboot 刷入 " + name + "，重启后生效" + extra,
+                       "backup": backup or "", "mode": "fastboot", "partition": name,
+                       "note": "重启卡在开机画面时：按住返回键+电源键进 fastboot，"
+                               "再点「恢复备份」或 fastboot flash %s 刷回" % name})
+        blk = t["block"]
         tmp = "/data/local/tmp/rc2_patched.img"
         if not self._push_file(src, tmp):
             return _err("推送补丁镜像失败")
@@ -516,30 +732,45 @@ class Api:
                        "detail": (r.out or "")[-400:]})
         return _j({"ok": True,
                    "msg": "刷入完成，重启后生效（Magisk App 里能看到版本就说明成功）",
-                   "backup": self._root_state.get("backup"),
+                   "backup": backup or "", "mode": "adb", "partition": name,
                    "note": "重启卡在开机画面时：按住返回键+电源键进 fastboot，"
-                           "再 fastboot flash boot_a 把备份刷回去"})
+                           "再 fastboot flash %s 把备份刷回去" % name})
 
     def root_restore(self, filename=""):
         bk = self._backup_dir()
         if not filename:
-            imgs = sorted([f for f in os.listdir(bk) if f.endswith(".img")],
-                          reverse=True)
+            imgs = [f for f in os.listdir(bk) if f.endswith(".img")]
+            imgs.sort(key=lambda f: os.path.getmtime(os.path.join(bk, f)), reverse=True)
             if not imgs:
                 return _err("备份目录里没有 boot 镜像")
             filename = imgs[0]
         src = os.path.join(bk, filename)
         if not os.path.isfile(src):
             return _err("找不到备份文件：%s" % filename)
-        name, blk = self._boot_block()
-        if not blk:
-            return _err("找不到 boot 分区")
+        t = self._boot_target()
+        if not t.get("ok"):
+            return _err(t.get("err") or "找不到 boot 分区")
+        name = t.get("name") or "boot"
+        block = t.get("size") or 0
+        if block and os.path.getsize(src) != block:
+            return _j({"ok": False,
+                       "msg": "备份大小 %d 与当前 %s 分区大小 %d 不一致，已拒绝刷入"
+                              % (os.path.getsize(src), name, block)})
+        if t["mode"] == "fastboot":
+            r = E._run([E.FASTBOOT, "flash", name, src], timeout=900)
+            out = (r.text() or "")[-400:]
+            return _j({"ok": r.ok, "mode": "fastboot", "backup": src, "partition": name,
+                       "msg": "已通过 Fastboot 恢复备份，重启后生效" if r.ok else
+                              "恢复失败：" + (out[-240:] or "无输出"),
+                       "detail": out})
+        blk = t["block"]
         tmp = "/data/local/tmp/rc2_restore.img"
         if not self._push_file(src, tmp):
             return _err("推送备份失败")
         r = E.sh("dd if=%s of=%s bs=4096 2>&1 && sync && rm -f %s"
                  % (tmp, blk, tmp))
         return _j({"ok": r.ok,
+                   "mode": "adb", "backup": src, "partition": name,
                    "msg": "已恢复备份，重启后生效" if r.ok else "恢复失败",
                    "detail": (r.out or "")[-400:]})
 

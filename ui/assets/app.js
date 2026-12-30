@@ -679,7 +679,8 @@ async function renderFlash(wrap) {
       esc((fb && fb.devices && fb.devices[0]) || '') + '</div></div></div>'
     : (mode === 'adb'
       ? '<div class="tip info">当前是 <b>ADB 模式</b>（系统已启动）。<br>' +
-        '要刷分区 / 解 BL / 刷 Root，请先点下面「进入 Fastboot」。</div>'
+        '切槽 / 解 BL 请先「进入 Fastboot」；<b>刷 Root 可以在 ADB+root 模式下直接提取 boot</b>，' +
+        '也可以进 Fastboot 刷写。</div>'
       : '<div class="tip danger">未检测到设备。请插 USB 并开启调试。</div>');
 
   wrap.innerHTML = pageHead('刷机 / 恢复', 'Fastboot 刷写、解锁 BL、刷 Root') +
@@ -749,7 +750,8 @@ async function renderFlash(wrap) {
       '<div class="tip danger" style="margin-top:12px">' +
       '★ 刷错分区会让设备无法开机（变砖）<br>' +
       '★ 只有 dji_apk 可以安全刷回<br>' +
-      '★ RC 系列 fastboot 基本只写不读，没有解锁时只能 getvar</div>') +
+      '★ RC 系列 fastboot 大多只写不读：boot 提取会先试 fastboot fetch，' +
+      '不支持时请回系统用 ADB+root 提取</div>') +
     card('刷 Root（Magisk 官方流程）',
       '<div style="font-size:12.5px;color:var(--txt2);margin-bottom:12px;line-height:1.9">' +
       'Magisk 的规矩是：<b>先把 boot 镜像提取出来 → 用 Magisk App 打补丁 → 再把补丁刷回去</b>。' +
@@ -771,6 +773,9 @@ async function renderFlash(wrap) {
       '<div id="rootOut" style="margin-top:14px;font-size:12.5px;line-height:1.9;' +
       'color:var(--txt2)">第 1 步会顺便把原厂 boot 备份一份，变砖时能救回来。</div>' +
       '<div class="tip danger" style="margin-top:12px">' +
+      '★ 当前槽自动识别（boot_a / boot_b），ADB+root 和 Fastboot 两种模式都能刷入<br>' +
+      '★ Fastboot 模式先尝试 fastboot fetch 备份；机型不支持读取时会提示，' +
+      '请在 ADB+root 模式下提取或自备原厂备份<br>' +
       '★ 刷错 boot 会无法开机：刷前一定要先「提取 boot 镜像」（同时就是备份）<br>' +
       '★ 变砖后按住返回键+电源键进 fastboot，用「恢复备份」或 fastboot 刷回<br>' +
       '★ 刷完必须重启，Magisk App 里能看到版本号才算成功</div>') +
@@ -1664,7 +1669,7 @@ async function ggDir(key) {
 /* ================= 页面：关于 ================= */
 async function renderAbout(wrap) {
   const info = await call('hello');
-  const ver = (info && info.ver) || '6.28';
+  const ver = (info && info.ver) || '6.29';
   const author = (info && info.author) || '软糖布丁';
   wrap.innerHTML = pageHead('关于', '版本信息、作者与免责声明') +
     card('软件信息',
@@ -1767,7 +1772,7 @@ async function showDisclaimer() {
       '<div class="modal">' +
         '<div class="modal-head">' +
           '<h2>使用前必读 · 免责声明</h2>' +
-          '<p>RC 搞机工具箱 v6.28 &nbsp;·&nbsp; 作者：软糖布丁</p>' +
+          '<p>RC 搞机工具箱 v6.29 &nbsp;·&nbsp; 作者：软糖布丁</p>' +
         '</div>' +
         '<div class="modal-body">' + esc(DISCLAIMER) + '</div>' +
         '<div class="modal-foot">' +
@@ -1950,7 +1955,7 @@ async function boot() {
     const ok = await showDisclaimer();
     if (!ok) return;
   }
-  log('欢迎使用 RC 搞机工具箱 v6.28', 'hdr');
+  log('欢迎使用 RC 搞机工具箱 v6.29', 'hdr');
   log('作者：软糖布丁', 'dim');
 }
 
@@ -1995,11 +2000,14 @@ async function rootCheckEnv() {
     rootLog('<span style="color:#ff6961">' + esc((r && r.msg) || '检查失败') + '</span>');
     return;
   }
+  const modeTxt = r.mode === 'fastboot' ? 'Fastboot（可刷写；提取看 bootloader 是否支持 fetch）'
+    : (r.mode === 'adb' ? 'ADB（系统）' : '-');
   const rows = [
+    ['连接模式', modeTxt],
     ['设备', r.device || '-'],
-    ['su', r.su || '未找到'],
-    ['Magisk', r.magisk_ver || '未检测到'],
-    ['boot 分区', (r.boot_name || '-') + ' → ' + (r.boot_block || '-')],
+    ['su', r.mode === 'fastboot' ? 'Fastboot 模式不需要' : (r.su || '未找到')],
+    ['Magisk', r.mode === 'fastboot' ? '-' : (r.magisk_ver || '未检测到')],
+    ['boot 分区', r.boot_name ? (r.boot_name + (r.boot_block ? ' → ' + r.boot_block : '')) : '-'],
     ['分区大小', r.boot_size ? (r.boot_size / 1048576).toFixed(1) + ' MB' : '-'],
     ['已有镜像', (r.backups && r.backups.length) ? r.backups.length + ' 个' : '无'],
   ];
@@ -2031,8 +2039,10 @@ async function rootExtract() {
 }
 
 async function rootPick() {
-  rootLog('请在弹出的窗口里选择 Magisk 打好的 magisk_patched-*.img …');
-  const r = await call('root_pick_patched');
+  const p = await pickFile({ title:'选择 Magisk 打好的补丁镜像（magisk_patched-*.img）', exts:'img' });
+  if (!p) return;
+  rootLog('正在校验补丁镜像…');
+  const r = await call('root_pick_patched', p);
   const s2 = document.getElementById('rootStep2');
   if (r && r.ok) {
     if (s2) { s2.textContent = '已选择 ' + (r.size / 1048576).toFixed(1) + ' MB';

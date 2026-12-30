@@ -22,7 +22,7 @@ import tkinter as tk
 from tkinter import filedialog
 
 APP_NAME = "RC 搞机工具箱"
-APP_VER = "6.28"
+APP_VER = "6.29"
 AUTHOR = "软糖布丁"
 EXE_NAME = "RCGaojiToolbox.exe"          # 安装后的 ASCII 文件名
 UNINST_NAME = "卸载 RC 搞机工具箱.bat"
@@ -866,7 +866,15 @@ def main():
             return False
 
     # 双击运行时先要管理员（装驱动要用），提权成功后由新进程继续
-    if "--drivers" not in sys.argv and "--silent" not in sys.argv:
+    # 启动日志：双击没反应时用来定位
+    try:
+        import tempfile, datetime
+        with open(os.path.join(tempfile.gettempdir(), "rc2_installer.log"), "a", encoding="utf-8") as lf:
+            lf.write("%s argv=%s frozen=%s\n" % (datetime.datetime.now(), sys.argv, getattr(sys, "frozen", False)))
+    except Exception:
+        pass
+
+    if not any(a in sys.argv for a in ("--drivers", "--silent", "--no-uac")):
         if _self_elevate():
             return
 
